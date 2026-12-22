@@ -184,6 +184,8 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
       serverId: srv ? srv.id : input.serverId,
       rackPowerLimitKw: cooling === 'liquid' ? 50 : 26,
       pue: cooling === 'liquid' ? 1.18 : 1.38,
+      sizingMode: 'forward',
+      manualServerCount: null,
     });
   };
 
@@ -193,6 +195,8 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
     const srv = catalog.servers.find((s) => s.id === nextServerId);
     const patch: Partial<SolutionInput> = {
       serverId: nextServerId,
+      sizingMode: 'forward',
+      manualServerCount: null,
     };
     if (srv) {
       patch.coolingType = srv.cooling;
@@ -301,7 +305,13 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
                     <button
                       key={sc.id}
                       type="button"
-                      onClick={() => onUpdate(sc.buildPatch(input))}
+                      onClick={() =>
+                        onUpdate({
+                          ...sc.buildPatch(input),
+                          sizingMode: 'forward',
+                          manualServerCount: null,
+                        })
+                      }
                       className={`neural-card rounded-2xl p-3 text-left transition-all cursor-pointer flex flex-col gap-1.5 hover:-translate-y-0.5 ${
                         selected ? acc.ring : 'hover:border-slate-300 dark:hover:border-white/20'
                       }`}
@@ -356,11 +366,11 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
                 defaultTab={scenarioDefaultTab}
                 recommendedIds={scenarioRecommendedIds}
                 onChange={(patch) => {
-                  const nextPatch: Partial<SolutionInput> = { ...patch };
-                  if (input.sizingMode === 'forward' && patch.additionalModels) {
-                    nextPatch.manualServerCount = null;
-                  }
-                  onUpdate(nextPatch);
+                  onUpdate({
+                    ...patch,
+                    sizingMode: 'forward',
+                    manualServerCount: null,
+                  });
                 }}
               />
             </div>
@@ -467,7 +477,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
                     onClick={() => applyCooling(c.id)}
                     className={`neural-card rounded-2xl p-4 text-left transition-all cursor-pointer flex items-start gap-3.5 ${
                       selected
-                        ? 'ring-2 ring-rose-500 dark:ring-amber-400 border-transparent'
+                        ? 'ring-2 ring-rose-500 dark:ring-amber-400 border-rose-500/80 dark:border-amber-400/80 bg-rose-500/8 dark:bg-amber-400/10'
                         : 'hover:border-slate-300 dark:hover:border-white/20'
                     }`}
                   >
@@ -482,7 +492,10 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
                     </div>
                     <div className="space-y-0.5 flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-slate-900 dark:text-white">{c.title}</span>
+                        <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                          {c.title}
+                          {selected && <CheckCircle2 className="w-4 h-4 text-rose-500 dark:text-amber-400 shrink-0" />}
+                        </span>
                         {isAiPick ? (
                           <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-700 dark:text-amber-300 text-[9.5px] font-bold shrink-0">
                             ✨ AI 推荐
@@ -584,7 +597,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
                     <button
                       key={o.id}
                       type="button"
-                      onClick={() => onUpdate({ clusterOrchestrator: o.id })}
+                      onClick={() => onUpdate({ clusterOrchestrator: o.id, sizingMode: 'forward', manualServerCount: null })}
                       className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold border transition-all cursor-pointer flex items-center gap-1 ${
                         selected
                           ? 'border-rose-500 bg-rose-500 text-white dark:border-amber-400 dark:bg-amber-400/20 dark:text-amber-200'
@@ -728,12 +741,15 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
                       onClick={() => onUpdate(sec.buildPatch())}
                       className={`neural-card rounded-2xl p-3.5 text-left transition-all cursor-pointer flex flex-col gap-1 ${
                         selected
-                          ? 'ring-2 ring-rose-500 dark:ring-amber-400 border-transparent'
+                          ? 'ring-2 ring-rose-500 dark:ring-amber-400 border-rose-500/80 dark:border-amber-400/80 bg-rose-500/8 dark:bg-amber-400/10'
                           : 'hover:border-slate-300 dark:hover:border-white/20'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">{sec.title}</span>
+                        <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                          {sec.title}
+                          {selected && <CheckCircle2 className="w-4 h-4 text-rose-500 dark:text-amber-400 shrink-0" />}
+                        </span>
                         {isAiPick ? (
                           <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-700 dark:text-amber-300 text-[9px] font-bold shrink-0">
                             ✨ AI 推荐
@@ -774,7 +790,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
                       }
                       className={`neural-card rounded-2xl p-3.5 text-left transition-all cursor-pointer flex flex-col gap-1 ${
                         selected
-                          ? 'ring-2 ring-rose-500 dark:ring-amber-400 border-transparent'
+                          ? 'ring-2 ring-rose-500 dark:ring-amber-400 border-rose-500/80 dark:border-amber-400/80 bg-rose-500/8 dark:bg-amber-400/10'
                           : 'hover:border-slate-300 dark:hover:border-white/20'
                       }`}
                     >
@@ -782,6 +798,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
                         <span className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                           <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                           {tier.title}
+                          {selected && <CheckCircle2 className="w-4 h-4 text-rose-500 dark:text-amber-400 shrink-0" />}
                         </span>
                         {isAiPick ? (
                           <span className="px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-700 dark:text-amber-300 text-[9px] font-bold shrink-0">

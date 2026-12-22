@@ -102,4 +102,42 @@ describe('Wizard presets & auto-fix helpers', () => {
     expect(mixedEstimates.nv_pcie.allPoolsFit).toBe(true);
     expect(mixedEstimates.nv_flagship.allPoolsFit).toBe(true);
   });
+
+  it('resets locked reverse/8-server template state to forward auto-sizing on every scenario patch', () => {
+    const catalog = getDefaultCatalog();
+    const locked = createInputFromTemplate(BUILTIN_TEMPLATES.find((t) => t.id === 'tpl-dsv41-rtxpro6000')!);
+    locked.sizingMode = 'reverse';
+    locked.manualServerCount = 8;
+
+    for (const sc of WIZARD_SCENARIOS) {
+      const patched = { ...locked, ...sc.buildPatch(locked) };
+      expect(patched.sizingMode).toBe('forward');
+      expect(patched.manualServerCount).toBeNull();
+    }
+
+    // Switching from video scenario across different hardware styles must produce matching dynamic server counts
+    const videoInput = {
+      ...locked,
+      ...WIZARD_SCENARIOS.find((s) => s.id === 'video')!.buildPatch(locked),
+      targetConcurrency: 16,
+    };
+    const est = estimateHardwareStyleCards(videoInput, catalog);
+    const consumerSol = calculateSolution({
+      ...videoInput,
+      serverId: est.nv_consumer.serverId,
+      sizingMode: 'forward',
+      manualServerCount: null,
+      precision: 'FP8',
+    }, catalog);
+    const flagshipSol = calculateSolution({
+      ...videoInput,
+      serverId: est.nv_flagship.serverId,
+      sizingMode: 'forward',
+      manualServerCount: null,
+      precision: 'FP8',
+    }, catalog);
+    expect(consumerSol.compute.totalGpuServers).toBe(est.nv_consumer.serverCount);
+    expect(flagshipSol.compute.totalGpuServers).toBe(est.nv_flagship.serverCount);
+    expect(consumerSol.compute.totalGpuServers).not.toBe(flagshipSol.compute.totalGpuServers);
+  });
 });

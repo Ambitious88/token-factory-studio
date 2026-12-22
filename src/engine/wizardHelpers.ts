@@ -86,6 +86,8 @@ export const WIZARD_SCENARIOS: WizardScenarioPreset[] = [
       cloudApiPricePerMTokens: 5.5,
       additionalModels: [],
       multiModelMode: 'dedicated_pools',
+      sizingMode: 'forward',
+      manualServerCount: null,
     }),
   },
   {
@@ -139,6 +141,8 @@ export const WIZARD_SCENARIOS: WizardScenarioPreset[] = [
         multiModelMode: 'dedicated_pools',
         additionalModels: extras,
         cloudApiPricePerMTokens: 5.5,
+        sizingMode: 'forward',
+        manualServerCount: null,
       };
     },
   },
@@ -170,6 +174,8 @@ export const WIZARD_SCENARIOS: WizardScenarioPreset[] = [
       cloudApiPricePerMTokens: 1.8,
       additionalModels: [],
       multiModelMode: 'dedicated_pools',
+      sizingMode: 'forward',
+      manualServerCount: null,
     }),
   },
   {
@@ -199,6 +205,8 @@ export const WIZARD_SCENARIOS: WizardScenarioPreset[] = [
       cloudApiPricePerMTokens: 35,
       additionalModels: [],
       multiModelMode: 'dedicated_pools',
+      sizingMode: 'forward',
+      manualServerCount: null,
     }),
   },
   {
@@ -225,6 +233,8 @@ export const WIZARD_SCENARIOS: WizardScenarioPreset[] = [
       cloudApiPricePerMTokens: 6.0,
       additionalModels: [],
       multiModelMode: 'dedicated_pools',
+      sizingMode: 'forward',
+      manualServerCount: null,
     }),
   },
   {
