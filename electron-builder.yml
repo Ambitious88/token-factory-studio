@@ -8,6 +8,7 @@ files:
   - package.json
 asar: true
 win:
+  signAndEditExecutable: false
   target:
     - target: nsis
       arch:
@@ -15,13 +16,15 @@ win:
     - target: portable
       arch:
         - x64
-  artifactName: TokenFactory-Studio-${version}-${arch}-${target}.${ext}
 nsis:
+  artifactName: TokenFactory-Studio-${version}-x64-Setup.${ext}
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: TokenFactory Studio
+portable:
+  artifactName: TokenFactory-Studio-${version}-x64-Portable.${ext}
 mac:
   category: public.app-category.developer-tools
   target:

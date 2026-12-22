@@ -34,6 +34,8 @@ jobs:
 
       - name: Package Windows (.exe NSIS & Portable)
         if: runner.os == 'Windows'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npx electron-builder --win --publish never
 
       - name: Package macOS (.dmg arm64 & x64)
@@ -67,8 +69,8 @@ jobs:
           generate_release_notes: true
           body: |
             ### 桌面安装包说明（内嵌 SQLite 数据库，开箱即用、无需单独装数据库）
-            - **Windows 安装版**：`*-x64-nsis.exe`（标准安装向导，升级不丢历史方案与导出台账）
-            - **Windows 绿色便携版**：`*-x64-portable.exe`（免安装，拷 U 盘双击即用）
+            - **Windows 安装版**：`*-x64-Setup.exe`（标准安装向导，升级不丢历史方案与导出台账）
+            - **Windows 绿色便携版**：`*-x64-Portable.exe`（免安装，拷 U 盘双击即用）
             - **macOS Apple Silicon (M1/M2/M3/M4)**：`*-arm64.dmg`
             - **macOS Intel**：`*-x64.dmg`
 
