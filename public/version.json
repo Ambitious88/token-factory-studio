@@ -1,12 +1,12 @@
 {
-  "version": "1.2.1",
+  "version": "1.2.2",
   "releaseDate": "2026-12-22",
   "minSupportedVersion": "1.0.0",
   "releaseNotes": [
-    "修复 macOS Apple Silicon (M1–M4 arm64) 安装包提示「已损坏」问题：自动执行 Ad-hoc 深度签名",
-    "全面性能重构：移除全屏毛玻璃叠加卡顿、粒子限流至 24fps（桌面版默认关闭）、PPTX/XLSX 按需懒加载、存储防抖写入",
-    "优化桌面端启动速度：延迟初始化 SQLite + ready-to-show 秒开",
-    "优化顶部导航栏小屏自适应布局（1100–1366px 笔记本零挤压、零重叠）"
+    "新增独立零依赖电影级启动特效窗（双环能量核 + 扫光标题 + 动态阶段进度条），双击快捷方式 <0.15s 即刻响应",
+    "重大启动提速：移除阻塞 Windows/离线启动的外部 Google Fonts 请求，消除启动空白等待",
+    "新增 Electron 单实例锁：重复双击快捷方式毫秒级唤醒已有窗口",
+    "专业工作台重型视图按需懒加载，首屏 JS 体积进一步缩减"
   ],
   "webUrl": "https://ambitious88.github.io/token-factory-studio/",
   "windowsExeUrl": "",

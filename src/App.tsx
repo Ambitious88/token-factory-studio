@@ -56,7 +56,6 @@ import type {
   MainTab,
   SolutionInput,
 } from './types';
-import { ParameterSidebar } from './components/ParameterSidebar';
 import { DiagramViewport, type HoverInfo } from './components/diagrams/DiagramViewport';
 import { OverallArchitectureSvg } from './components/diagrams/OverallArchitectureSvg';
 import {
@@ -66,12 +65,7 @@ import {
 import { RackElevationSvg } from './components/diagrams/RackElevationSvg';
 import { StorageDataflowSvg } from './components/diagrams/StorageDataflowSvg';
 import { ServerExplodedSvg } from './components/diagrams/ServerExplodedSvg';
-import { ServerExplodedView } from './components/views/ServerExplodedView';
-import { NeuralConstellationView } from './components/views/NeuralConstellationView';
 import { NeuralBackground } from './components/NeuralBackground';
-import { BomAndInfraView } from './components/views/BomAndInfraView';
-import { TcoAnalysisView } from './components/views/TcoAnalysisView';
-import { ComparisonView } from './components/views/ComparisonView';
 import { AiSettingsModal } from './components/AiSettingsModal';
 import { UpdateToastBanner } from './components/UpdateToastBanner';
 import {
@@ -85,6 +79,25 @@ import {
 import { AiAdvisorPanel } from './components/wizard/AiAdvisorPanel';
 import { GuidedWizardView, type WizardStep } from './components/wizard/GuidedWizardView';
 import type { ExportSvgRefs } from './utils/exporters';
+
+const ParameterSidebar = lazy(() =>
+  import('./components/ParameterSidebar').then((m) => ({ default: m.ParameterSidebar }))
+);
+const NeuralConstellationView = lazy(() =>
+  import('./components/views/NeuralConstellationView').then((m) => ({ default: m.NeuralConstellationView }))
+);
+const ServerExplodedView = lazy(() =>
+  import('./components/views/ServerExplodedView').then((m) => ({ default: m.ServerExplodedView }))
+);
+const BomAndInfraView = lazy(() =>
+  import('./components/views/BomAndInfraView').then((m) => ({ default: m.BomAndInfraView }))
+);
+const TcoAnalysisView = lazy(() =>
+  import('./components/views/TcoAnalysisView').then((m) => ({ default: m.TcoAnalysisView }))
+);
+const ComparisonView = lazy(() =>
+  import('./components/views/ComparisonView').then((m) => ({ default: m.ComparisonView }))
+);
 
 const WorkstationConfiguratorView = lazy(() =>
   import('./components/views/WorkstationConfiguratorView').then((m) => ({ default: m.WorkstationConfiguratorView }))
@@ -817,6 +830,7 @@ export function App() {
           />
         </main>
       ) : (
+      <Suspense fallback={<div className="flex-1 flex items-center justify-center text-xs text-slate-400">正在加载专业工作台...</div>}>
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
         {!sidebarCollapsed && (
           <ParameterSidebar
@@ -1152,6 +1166,7 @@ export function App() {
           </div>
         </main>
       </div>
+      </Suspense>
       )}
 
       {/* Offscreen Light-Theme SVG Container for Always-Sharp PPTX Export */}

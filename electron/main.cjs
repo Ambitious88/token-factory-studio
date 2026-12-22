@@ -5,6 +5,23 @@ const fs = require('node:fs');
 let sqliteDb = null;
 let jsonStorePath = '';
 let dbInitialized = false;
+let mainWindowRef = null;
+let splashWindowRef = null;
+let splashShownAt = 0;
+
+// Single-instance lock: double-clicking the desktop icon again focuses the existing window
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindowRef) {
+      if (mainWindowRef.isMinimized()) mainWindowRef.restore();
+      mainWindowRef.show();
+      mainWindowRef.focus();
+    }
+  });
+}
 
 function ensureDatabase() {
   if (dbInitialized) return;
@@ -179,6 +196,44 @@ function registerIpcHandlers() {
   });
 }
 
+function createSplashWindow() {
+  splashShownAt = Date.now();
+  const splash = new BrowserWindow({
+    width: 540,
+    height: 350,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    center: true,
+    show: true,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  splashWindowRef = splash;
+  void splash.loadFile(path.join(__dirname, 'splash.html'));
+  splash.on('closed', () => {
+    splashWindowRef = null;
+  });
+  return splash;
+}
+
+function closeSplashAndShowMain() {
+  if (mainWindowRef && !mainWindowRef.isVisible()) {
+    mainWindowRef.show();
+    mainWindowRef.focus();
+  }
+  if (splashWindowRef && !splashWindowRef.isDestroyed()) {
+    splashWindowRef.close();
+    splashWindowRef = null;
+  }
+}
+
 function createWindow() {
   const mainWindow = new BrowserWindow({
     width: 1440,
@@ -195,9 +250,20 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
     },
   });
+  mainWindowRef = mainWindow;
 
   mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
+    const elapsed = Date.now() - splashShownAt;
+    const minDisplayMs = 850;
+    const delay = Math.max(0, minDisplayMs - elapsed);
+    setTimeout(closeSplashAndShowMain, delay);
+  });
+
+  // Safety fallback so splash can never stay stuck
+  setTimeout(closeSplashAndShowMain, 10000);
+
+  mainWindow.on('closed', () => {
+    mainWindowRef = null;
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -215,19 +281,22 @@ function createWindow() {
   }
 }
 
-app.whenReady().then(() => {
-  registerIpcHandlers();
-  createWindow();
-  setImmediate(() => {
-    ensureDatabase();
-  });
+if (gotSingleInstanceLock) {
+  app.whenReady().then(() => {
+    createSplashWindow();
+    registerIpcHandlers();
+    createWindow();
+    setImmediate(() => {
+      ensureDatabase();
+    });
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow();
-    }
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
   });
-});
+}
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
