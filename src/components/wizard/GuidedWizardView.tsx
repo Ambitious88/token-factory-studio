@@ -158,8 +158,8 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
   const warnCount = diagnostics.filter((d) => d.level === 'warn').length;
   const autoFixPatch = useMemo(() => buildAutoFixPatch(solution), [solution]);
   const hardwareEstimates = useMemo(
-    () => estimateHardwareStyleCards(input, catalog, priceBook),
-    [input, catalog, priceBook]
+    () => (step === 2 ? estimateHardwareStyleCards(input, catalog, priceBook) : ({} as ReturnType<typeof estimateHardwareStyleCards>)),
+    [step, input, catalog, priceBook]
   );
   const anyHardwareHasPrice = Object.values(hardwareEstimates).some((e) => e.hasPricing);
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowLeftRight,
@@ -28,6 +28,7 @@ import {
   Sun,
   Trash2,
   Upload,
+  Wrench,
   X,
 } from 'lucide-react';
 import { BUILTIN_TEMPLATES } from './data/templates';
@@ -71,12 +72,7 @@ import { NeuralBackground } from './components/NeuralBackground';
 import { BomAndInfraView } from './components/views/BomAndInfraView';
 import { TcoAnalysisView } from './components/views/TcoAnalysisView';
 import { ComparisonView } from './components/views/ComparisonView';
-import { WorkstationConfiguratorView } from './components/views/WorkstationConfiguratorView';
-import { TokenRelayEconomicsView } from './components/views/TokenRelayEconomicsView';
-import { CatalogModal } from './components/CatalogModal';
-import { ExportModal } from './components/ExportModal';
 import { AiSettingsModal } from './components/AiSettingsModal';
-import { UpdateModal } from './components/UpdateModal';
 import { UpdateToastBanner } from './components/UpdateToastBanner';
 import {
   APP_VERSION,
@@ -86,11 +82,31 @@ import {
   saveUpdateSettings,
   type UpdateCheckResult,
 } from './utils/updater';
-import { ExportHistoryModal } from './components/ExportHistoryModal';
-import { PriceBookModal } from './components/PriceBookModal';
 import { AiAdvisorPanel } from './components/wizard/AiAdvisorPanel';
 import { GuidedWizardView, type WizardStep } from './components/wizard/GuidedWizardView';
 import type { ExportSvgRefs } from './utils/exporters';
+
+const WorkstationConfiguratorView = lazy(() =>
+  import('./components/views/WorkstationConfiguratorView').then((m) => ({ default: m.WorkstationConfiguratorView }))
+);
+const TokenRelayEconomicsView = lazy(() =>
+  import('./components/views/TokenRelayEconomicsView').then((m) => ({ default: m.TokenRelayEconomicsView }))
+);
+const CatalogModal = lazy(() =>
+  import('./components/CatalogModal').then((m) => ({ default: m.CatalogModal }))
+);
+const ExportModal = lazy(() =>
+  import('./components/ExportModal').then((m) => ({ default: m.ExportModal }))
+);
+const UpdateModal = lazy(() =>
+  import('./components/UpdateModal').then((m) => ({ default: m.UpdateModal }))
+);
+const ExportHistoryModal = lazy(() =>
+  import('./components/ExportHistoryModal').then((m) => ({ default: m.ExportHistoryModal }))
+);
+const PriceBookModal = lazy(() =>
+  import('./components/PriceBookModal').then((m) => ({ default: m.PriceBookModal }))
+);
 
 const TABS: {
   id: MainTab;
@@ -126,6 +142,7 @@ export function App() {
   const [updateToastDismissed, setUpdateToastDismissed] = useState(false);
   const [isPreviewUpdate, setIsPreviewUpdate] = useState(false);
   const [skippedVersion, setSkippedVersion] = useState<string | undefined>(() => loadUpdateSettings().skippedVersion);
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
 
   // Silent update check on startup if enabled
   useEffect(() => {
@@ -337,10 +354,10 @@ export function App() {
               <Activity className="w-4 h-4" />
             </div>
             <div className="hidden xl:block leading-tight">
-              <div className="text-[12.5px] font-bold tracking-wider text-slate-900 dark:text-white">
+              <div className="text-[12.5px] font-bold tracking-wider text-slate-900 dark:text-white whitespace-nowrap">
                 TOKEN <span className="text-rose-500 dark:text-amber-400">/</span> NEURAL
               </div>
-              <div className="text-[9.5px] font-mono tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="text-[9.5px] font-mono tracking-wider text-slate-500 dark:text-slate-400 hidden 2xl:block">
                 TokenFactory Studio
               </div>
             </div>
@@ -354,7 +371,7 @@ export function App() {
               type="button"
               id="btn-mode-wizard"
               onClick={() => setUiMode('wizard')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'wizard'
                   ? 'neu-pill-active text-slate-900 dark:text-amber-300'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -368,7 +385,7 @@ export function App() {
               type="button"
               id="btn-mode-pro"
               onClick={() => setUiMode('pro')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'pro'
                   ? 'neu-pill-active text-slate-900 dark:text-amber-300'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -382,7 +399,7 @@ export function App() {
               type="button"
               id="btn-mode-workstation"
               onClick={() => setUiMode('workstation')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'workstation'
                   ? 'neu-pill-active text-slate-900 dark:text-amber-300'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -396,7 +413,7 @@ export function App() {
               type="button"
               id="btn-mode-token-relay"
               onClick={() => setUiMode('token_relay')}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'token_relay'
                   ? 'neu-pill-active text-slate-900 dark:text-amber-300'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -413,7 +430,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setProjectMenuOpen((v) => !v)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full neu-capsule text-xs font-semibold max-w-[180px] xl:max-w-[200px] text-slate-800 dark:text-slate-100 hover:opacity-90 cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full neu-capsule text-xs font-semibold max-w-[135px] xl:max-w-[165px] 2xl:max-w-[200px] text-slate-800 dark:text-slate-100 hover:opacity-90 cursor-pointer"
             >
               <FolderOpen className="w-3.5 h-3.5 text-rose-500 dark:text-amber-400 shrink-0" />
               <span className="truncate">{activeInput.name}</span>
@@ -508,42 +525,43 @@ export function App() {
           <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={handleImportFile} />
         </div>
 
-        {/* Right Actions: AI Drawer (Pro) + Export History + AI Settings + Dual Skin + Particles + Export */}
+        {/* Right Actions: Responsive (inline on 2xl+, compact 工具 dropdown below 2xl) */}
         <div className="flex items-center gap-1.5 shrink-0">
           {uiMode === 'pro' && (
             <button
               type="button"
               id="btn-open-ai-drawer"
               onClick={() => setAiDrawerOpen(true)}
-              className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-indigo-700 dark:text-amber-300 cursor-pointer"
+              className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-indigo-700 dark:text-amber-300 cursor-pointer whitespace-nowrap"
               title="打开内嵌 AI 架构师助手"
             >
-              <Bot className="w-3.5 h-3.5" />
-              <span>AI 助手</span>
+              <Bot className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden 2xl:inline">AI 助手</span>
             </button>
           )}
 
+          {/* Full inline tool pills on 2xl+ screens */}
           <button
             type="button"
             id="btn-open-price-book"
             onClick={() => setPriceBookOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+            className="hidden 2xl:flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
             title="手动填报或批量上传硬件与软件集群价格表"
           >
             <span className={`w-1.5 h-1.5 rounded-full ${solution.tco.hasPricing ? 'bg-emerald-500' : 'bg-slate-400'}`} />
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span className="hidden md:inline">价格表</span>
+            <span>价格表</span>
           </button>
 
           <button
             type="button"
             id="btn-open-export-history"
             onClick={() => setExportHistoryOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+            className="hidden 2xl:flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
             title="查询导出历史台账与还原历史版本"
           >
             <History className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span className="hidden md:inline">台账</span>
+            <span>台账</span>
             {exportRecords.length > 0 && (
               <span className="px-1.5 rounded-full bg-indigo-500 text-white text-[9px] font-mono">
                 {exportRecords.length}
@@ -555,10 +573,10 @@ export function App() {
             type="button"
             id="btn-open-updater"
             onClick={() => setUpdateModalOpen(true)}
-            className={`relative flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[10.5px] font-mono font-semibold cursor-pointer transition-all ${
+            className={`relative items-center gap-1 px-2.5 py-1.5 rounded-full text-[10.5px] font-mono font-semibold cursor-pointer transition-all whitespace-nowrap ${
               updateResult?.status === 'update_available' && updateResult.remote
-                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-sm shadow-amber-500/30 animate-pulse'
-                : 'neu-capsule text-slate-700 dark:text-slate-200'
+                ? 'flex bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-sm shadow-amber-500/30'
+                : 'hidden 2xl:flex neu-capsule text-slate-700 dark:text-slate-200'
             }`}
             title="版本更新中心（在线检查升级与模型库热更新）"
           >
@@ -570,11 +588,116 @@ export function App() {
             </span>
           </button>
 
+          {/* Compact Tools Dropdown for small/medium laptop screens (< 2xl) */}
+          <div className="relative 2xl:hidden">
+            <button
+              type="button"
+              id="btn-open-tools-menu"
+              onClick={() => setToolsMenuOpen((v) => !v)}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
+              title="更多工具：价格表、台账、版本更新、粒子与皮肤"
+            >
+              {updateResult?.status === 'update_available' && (
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              )}
+              <Wrench className="w-3.5 h-3.5 text-slate-500 dark:text-amber-300" />
+              <span>工具</span>
+              <ChevronDown className="w-3 h-3 text-slate-400" />
+            </button>
+
+            {toolsMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setToolsMenuOpen(false)} />
+                <div className="absolute right-0 mt-1.5 w-52 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl z-50 p-1.5 text-xs space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
+                      setPriceBookOpen(true);
+                    }}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>价格表</span>
+                    </span>
+                    <span className={`w-1.5 h-1.5 rounded-full ${solution.tco.hasPricing ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
+                      setExportHistoryOpen(true);
+                    }}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <History className="w-3.5 h-3.5 text-indigo-500" />
+                      <span>导出台账</span>
+                    </span>
+                    {exportRecords.length > 0 && (
+                      <span className="px-1.5 rounded-full bg-indigo-500 text-white text-[9.5px] font-mono">
+                        {exportRecords.length}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setToolsMenuOpen(false);
+                      setUpdateModalOpen(true);
+                    }}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ArrowUpCircle className="w-3.5 h-3.5 text-amber-500" />
+                      <span>版本更新</span>
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                      {updateResult?.status === 'update_available' && updateResult.remote
+                        ? `新版 v${updateResult.remote.version}`
+                        : `v${APP_VERSION}`}
+                    </span>
+                  </button>
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      store.toggleParticles();
+                    }}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="w-3.5 h-3.5 text-rose-500 dark:text-amber-400" />
+                      <span>粒子特效</span>
+                    </span>
+                    <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                      {store.particlesEnabled ? '已开启' : '已关闭'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-600" />}
+                      <span>切换皮肤</span>
+                    </span>
+                    <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                      {theme === 'dark' ? '深色' : '白纸'}
+                    </span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+
           <button
             type="button"
             id="btn-open-ai-settings"
             onClick={() => setAiSettingsOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
             title="配置云端模型供应商 URL / API Key / 自定义供应商"
           >
             <span className={`w-1.5 h-1.5 rounded-full ${aiCloudReady ? 'bg-emerald-500' : 'bg-slate-400'}`} />
@@ -585,7 +708,7 @@ export function App() {
             type="button"
             id="btn-toggle-particles"
             onClick={store.toggleParticles}
-            className={`hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold transition-all cursor-pointer ${
+            className={`hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
               store.particlesEnabled
                 ? 'text-rose-600 dark:text-amber-300'
                 : 'text-slate-400 opacity-75'
@@ -595,7 +718,7 @@ export function App() {
             <span
               className={`w-1.5 h-1.5 rounded-full ${
                 store.particlesEnabled
-                  ? 'bg-rose-500 dark:bg-amber-400 shadow-[0_0_8px_rgba(255,198,92,0.9)] animate-pulse'
+                  ? 'bg-rose-500 dark:bg-amber-400'
                   : 'bg-slate-400'
               }`}
             />
@@ -603,14 +726,14 @@ export function App() {
             <span>{store.particlesEnabled ? '粒子开' : '粒子关'}</span>
           </button>
 
-          {/* Dual Skin Switcher Pill (深色 Dark | 白纸 Paper) */}
-          <div className="flex items-center p-0.5 rounded-full neu-capsule text-[11px] font-semibold">
+          {/* Dual Skin Switcher Pill (inline on 2xl+) */}
+          <div className="hidden 2xl:flex items-center p-0.5 rounded-full neu-capsule text-[11px] font-semibold">
             <button
               type="button"
               onClick={() => {
                 if (theme !== 'dark') toggleTheme();
               }}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap ${
                 theme === 'dark'
                   ? 'bg-white/15 text-amber-300 shadow-xs'
                   : 'text-slate-500 hover:text-slate-800'
@@ -618,14 +741,14 @@ export function App() {
               title="神经暗色皮肤 (Dark)"
             >
               <Moon className="w-3 h-3" />
-              <span className="hidden sm:inline">深色</span>
+              <span>深色</span>
             </button>
             <button
               type="button"
               onClick={() => {
                 if (theme !== 'light') toggleTheme();
               }}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-all cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap ${
                 theme === 'light'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-400 hover:text-white'
@@ -633,7 +756,7 @@ export function App() {
               title="白纸新拟物皮肤 (Paper / PPT直贴)"
             >
               <Sun className="w-3 h-3" />
-              <span className="hidden sm:inline">白纸</span>
+              <span>白纸</span>
             </button>
           </div>
 
@@ -641,7 +764,7 @@ export function App() {
             type="button"
             id="btn-open-export-modal"
             onClick={() => setExportOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white dark:bg-white dark:hover:bg-amber-50 dark:text-slate-950 text-xs font-bold shadow-md transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white dark:bg-white dark:hover:bg-amber-50 dark:text-slate-950 text-xs font-bold shadow-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             <span>导出方案</span>
@@ -652,20 +775,24 @@ export function App() {
       {/* Main Workspace: Wizard OR Workstation OR Token Relay Economics OR Pro Studio */}
       {uiMode === 'token_relay' ? (
         <main className="no-print relative z-10 flex-1 min-h-0 overflow-hidden">
-          <TokenRelayEconomicsView
-            config={store.tokenRelayConfig}
-            onUpdate={store.updateTokenRelayConfig}
-            proCapexWan={solution.tco.hasPricing ? solution.tco.capexWan : null}
-            aiSettings={aiSettings}
-          />
+          <Suspense fallback={<div className="h-full flex items-center justify-center text-xs text-slate-400">正在加载 Token 算账工作台...</div>}>
+            <TokenRelayEconomicsView
+              config={store.tokenRelayConfig}
+              onUpdate={store.updateTokenRelayConfig}
+              proCapexWan={solution.tco.hasPricing ? solution.tco.capexWan : null}
+              aiSettings={aiSettings}
+            />
+          </Suspense>
         </main>
       ) : uiMode === 'workstation' ? (
         <main className="no-print relative z-10 flex-1 min-h-0 overflow-hidden">
-          <WorkstationConfiguratorView
-            config={store.workstationConfig}
-            onUpdate={store.updateWorkstationConfig}
-            aiSettings={aiSettings}
-          />
+          <Suspense fallback={<div className="h-full flex items-center justify-center text-xs text-slate-400">正在加载创作一体机配置器...</div>}>
+            <WorkstationConfiguratorView
+              config={store.workstationConfig}
+              onUpdate={store.updateWorkstationConfig}
+              aiSettings={aiSettings}
+            />
+          </Suspense>
         </main>
       ) : uiMode === 'wizard' ? (
         <main className="no-print relative z-10 flex-1 min-h-0 overflow-hidden">
@@ -1110,66 +1237,80 @@ export function App() {
         </div>
       </div>
 
-      {/* Modals */}
-      <CatalogModal
-        open={catalogOpen}
-        onClose={() => setCatalogOpen(false)}
-        catalog={catalog}
-        onSaveModel={store.saveCustomModel}
-        onDeleteModel={store.deleteCustomModel}
-        onSaveServer={store.saveCustomServer}
-        onDeleteServer={store.deleteCustomServer}
-      />
-      <ExportModal
-        open={exportOpen}
-        onClose={() => setExportOpen(false)}
-        solution={solution}
-        getExportSvgRefs={getExportSvgRefs}
-        onRecordExport={handleRecordExport}
-        exportHistoryCount={exportRecords.length}
-        onOpenHistory={() => setExportHistoryOpen(true)}
-      />
+      {/* Modals (lazy-loaded & mounted only when opened for fast startup) */}
+      <Suspense fallback={null}>
+        {catalogOpen && (
+          <CatalogModal
+            open={catalogOpen}
+            onClose={() => setCatalogOpen(false)}
+            catalog={catalog}
+            onSaveModel={store.saveCustomModel}
+            onDeleteModel={store.deleteCustomModel}
+            onSaveServer={store.saveCustomServer}
+            onDeleteServer={store.deleteCustomServer}
+          />
+        )}
+        {exportOpen && (
+          <ExportModal
+            open={exportOpen}
+            onClose={() => setExportOpen(false)}
+            solution={solution}
+            getExportSvgRefs={getExportSvgRefs}
+            onRecordExport={handleRecordExport}
+            exportHistoryCount={exportRecords.length}
+            onOpenHistory={() => setExportHistoryOpen(true)}
+          />
+        )}
+      </Suspense>
       <AiSettingsModal
         open={aiSettingsOpen}
         onClose={() => setAiSettingsOpen(false)}
         settings={aiSettings}
         onSaveSettings={handleSaveAiSettings}
       />
-      <ExportHistoryModal
-        open={exportHistoryOpen}
-        onClose={() => setExportHistoryOpen(false)}
-        records={exportRecords}
-        onDeleteRecord={handleDeleteExportRecord}
-        onClearAll={handleClearExportRecords}
-        onRestoreSnapshot={handleRestoreSnapshot}
-      />
-      <PriceBookModal
-        open={priceBookOpen}
-        onClose={() => setPriceBookOpen(false)}
-        solution={solution}
-        catalog={catalog}
-        priceBook={store.priceBook}
-        onUpdatePriceBookEntry={store.updatePriceBookEntry}
-        onMergePriceBook={store.mergePriceBook}
-        onClearAllPricing={store.resetAllPrices}
-      />
-      <UpdateModal
-        open={updateModalOpen}
-        onClose={() => setUpdateModalOpen(false)}
-        latestResult={updateResult}
-        onResultChange={(res) => {
-          setIsPreviewUpdate(false);
-          setUpdateToastDismissed(false);
-          setUpdateResult(res);
-        }}
-        onPreviewPrompt={() => {
-          setUpdateModalOpen(false);
-          setIsPreviewUpdate(true);
-          setUpdateToastDismissed(false);
-          setUpdateResult(createMockUpdateResult(APP_VERSION));
-        }}
-        onImportCatalogPatch={store.importCatalogPatch}
-      />
+      <Suspense fallback={null}>
+        {exportHistoryOpen && (
+          <ExportHistoryModal
+            open={exportHistoryOpen}
+            onClose={() => setExportHistoryOpen(false)}
+            records={exportRecords}
+            onDeleteRecord={handleDeleteExportRecord}
+            onClearAll={handleClearExportRecords}
+            onRestoreSnapshot={handleRestoreSnapshot}
+          />
+        )}
+        {priceBookOpen && (
+          <PriceBookModal
+            open={priceBookOpen}
+            onClose={() => setPriceBookOpen(false)}
+            solution={solution}
+            catalog={catalog}
+            priceBook={store.priceBook}
+            onUpdatePriceBookEntry={store.updatePriceBookEntry}
+            onMergePriceBook={store.mergePriceBook}
+            onClearAllPricing={store.resetAllPrices}
+          />
+        )}
+        {updateModalOpen && (
+          <UpdateModal
+            open={updateModalOpen}
+            onClose={() => setUpdateModalOpen(false)}
+            latestResult={updateResult}
+            onResultChange={(res) => {
+              setIsPreviewUpdate(false);
+              setUpdateToastDismissed(false);
+              setUpdateResult(res);
+            }}
+            onPreviewPrompt={() => {
+              setUpdateModalOpen(false);
+              setIsPreviewUpdate(true);
+              setUpdateToastDismissed(false);
+              setUpdateResult(createMockUpdateResult(APP_VERSION));
+            }}
+            onImportCatalogPatch={store.importCatalogPatch}
+          />
+        )}
+      </Suspense>
       <UpdateToastBanner
         result={updateResult}
         dismissed={updateToastDismissed}

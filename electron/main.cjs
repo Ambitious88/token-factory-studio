@@ -4,6 +4,13 @@ const fs = require('node:fs');
 
 let sqliteDb = null;
 let jsonStorePath = '';
+let dbInitialized = false;
+
+function ensureDatabase() {
+  if (dbInitialized) return;
+  dbInitialized = true;
+  initDatabase();
+}
 
 function initDatabase() {
   const userDataDir = app.getPath('userData');
@@ -59,6 +66,7 @@ function writeJsonExports(list) {
 
 function registerIpcHandlers() {
   ipcMain.handle('db:list-exports', async () => {
+    ensureDatabase();
     if (sqliteDb) {
       const rows = sqliteDb
         .prepare('SELECT record_json FROM export_records ORDER BY exported_at DESC')
@@ -77,6 +85,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('db:add-export', async (_event, record) => {
+    ensureDatabase();
     if (!record || typeof record !== 'object' || !record.id) return;
     if (sqliteDb) {
       const stmt = sqliteDb.prepare(`
@@ -110,6 +119,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('db:delete-export', async (_event, id) => {
+    ensureDatabase();
     if (sqliteDb) {
       sqliteDb.prepare('DELETE FROM export_records WHERE id = ?').run(String(id));
       return;
@@ -119,6 +129,7 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('db:clear-exports', async () => {
+    ensureDatabase();
     if (sqliteDb) {
       sqliteDb.exec('DELETE FROM export_records');
       return;
@@ -176,12 +187,17 @@ function createWindow() {
     minHeight: 700,
     title: 'TokenFactory Studio',
     autoHideMenuBar: true,
+    show: false,
     backgroundColor: '#0b0e14',
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
       preload: path.join(__dirname, 'preload.cjs'),
     },
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -200,9 +216,11 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  initDatabase();
   registerIpcHandlers();
   createWindow();
+  setImmediate(() => {
+    ensureDatabase();
+  });
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

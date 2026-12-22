@@ -34,7 +34,7 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = ({ enabled, the
     if (!ctx) return;
 
     let animId = 0;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = 1;
     let width = window.innerWidth;
     let height = window.innerHeight;
 
@@ -55,7 +55,7 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = ({ enabled, the
       ? ['rgba(255, 209, 102, ', 'rgba(125, 211, 252, ', 'rgba(196, 181, 253, ']
       : ['rgba(239, 68, 68, ', 'rgba(37, 99, 235, ', 'rgba(217, 119, 6, '];
 
-    const count = Math.min(92, Math.max(68, Math.floor((width * height) / 14500)));
+    const count = Math.min(44, Math.max(28, Math.floor((width * height) / 36000)));
     const particles: Particle[] = Array.from({ length: count }, (_, i) => ({
       x: Math.random() * width,
       y: Math.random() * height,
@@ -86,44 +86,18 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = ({ enabled, the
     window.addEventListener('resize', resize);
 
     const maxDist = 148;
+    const frameInterval = 1000 / 24;
+    let lastFrameTime = 0;
     let tick = 0;
 
-    const render = () => {
-      if (document.hidden) {
-        animId = requestAnimationFrame(render);
+    const render = (now: number = 0) => {
+      animId = requestAnimationFrame(render);
+      if (document.hidden || now - lastFrameTime < frameInterval) {
         return;
       }
-      tick += 0.016;
+      lastFrameTime = now;
+      tick += 0.04;
       ctx.clearRect(0, 0, width, height);
-
-      // Ambient glowing neural orbs
-      const orb1X = width * 0.58 + Math.sin(tick * 0.5) * 44;
-      const orb1Y = height * 0.48 + Math.cos(tick * 0.4) * 28;
-      const g1 = ctx.createRadialGradient(orb1X, orb1Y, 12, orb1X, orb1Y, Math.max(width, height) * 0.36);
-      if (isDark) {
-        g1.addColorStop(0, 'rgba(255, 158, 44, 0.14)');
-        g1.addColorStop(0.4, 'rgba(125, 211, 252, 0.06)');
-        g1.addColorStop(1, 'rgba(9, 10, 15, 0)');
-      } else {
-        g1.addColorStop(0, 'rgba(239, 68, 68, 0.055)');
-        g1.addColorStop(0.5, 'rgba(37, 99, 235, 0.04)');
-        g1.addColorStop(1, 'rgba(238, 241, 246, 0)');
-      }
-      ctx.fillStyle = g1;
-      ctx.fillRect(0, 0, width, height);
-
-      const orb2X = width * 0.24 + Math.cos(tick * 0.42) * 32;
-      const orb2Y = height * 0.26 + Math.sin(tick * 0.36) * 22;
-      const g2 = ctx.createRadialGradient(orb2X, orb2Y, 10, orb2X, orb2Y, Math.max(width, height) * 0.28);
-      if (isDark) {
-        g2.addColorStop(0, 'rgba(196, 181, 253, 0.10)');
-        g2.addColorStop(1, 'rgba(9, 10, 15, 0)');
-      } else {
-        g2.addColorStop(0, 'rgba(217, 119, 6, 0.05)');
-        g2.addColorStop(1, 'rgba(238, 241, 246, 0)');
-      }
-      ctx.fillStyle = g2;
-      ctx.fillRect(0, 0, width, height);
 
       // Update particle motion
       for (const p of particles) {

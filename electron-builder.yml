@@ -1,5 +1,6 @@
 appId: com.tokenfactory.studio
 productName: TokenFactory Studio
+afterPack: electron/afterPack.cjs
 directories:
   output: release
 files:

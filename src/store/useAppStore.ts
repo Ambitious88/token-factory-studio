@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BUILTIN_MODELS, BUILTIN_SERVERS, BUILTIN_STORAGES, BUILTIN_SWITCHES } from '../data/catalog';
 import { BUILTIN_TEMPLATES, createInputFromTemplate } from '../data/templates';
 import { calculateSolution, type CatalogData } from '../engine/calculator';
@@ -121,21 +121,43 @@ function loadInitialState(): PersistedState {
     tokenRelayConfig: { ...DEFAULT_TOKEN_RELAY_CONFIG },
     theme: 'dark', // Neural Obsidian default aesthetic
     uiMode: 'wizard',
-    particlesEnabled: true,
+    particlesEnabled: !(
+      typeof window !== 'undefined' &&
+      (Boolean((window as unknown as { __TOKEN_FACTORY_DESKTOP__?: unknown }).__TOKEN_FACTORY_DESKTOP__) ||
+        /Electron/i.test(navigator.userAgent))
+    ),
     animateFlow: true,
   };
 }
 
 export function useAppStore() {
   const [state, setState] = useState<PersistedState>(loadInitialState);
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
+
+  // Debounce synchronous localStorage serialization to eliminate UI click/slider lag
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(latestStateRef.current));
+      } catch {
+        // ignore quota errors
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [state]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore quota errors
-    }
-  }, [state]);
+    const flush = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(latestStateRef.current));
+      } catch {
+        // ignore quota errors
+      }
+    };
+    window.addEventListener('beforeunload', flush);
+    return () => window.removeEventListener('beforeunload', flush);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;

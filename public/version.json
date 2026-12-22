@@ -1,14 +1,15 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "releaseDate": "2026-12-22",
   "minSupportedVersion": "1.0.0",
   "releaseNotes": [
-    "新增 10 大模态 56 款企业级模型库（含 Embedding / Rerank / OCR / ASR / 安全护栏 / 专用代码模型）",
-    "极简向导与专业工作台升级全量多选模型库，支持多主力并行与双排自适应总体架构图",
-    "新增在线升级中心：支持整包版本检查/升级与模型/机型目录在线热更新",
-    "优化 Token 算账页客户演示视图文案，移除敏感字样"
+    "修复 macOS Apple Silicon (M1–M4 arm64) 安装包提示「已损坏」问题：自动执行 Ad-hoc 深度签名",
+    "全面性能重构：移除全屏毛玻璃叠加卡顿、粒子限流至 24fps（桌面版默认关闭）、PPTX/XLSX 按需懒加载、存储防抖写入",
+    "优化桌面端启动速度：延迟初始化 SQLite + ready-to-show 秒开",
+    "优化顶部导航栏小屏自适应布局（1100–1366px 笔记本零挤压、零重叠）"
   ],
-  "webUrl": "",
+  "webUrl": "https://ambitious88.github.io/token-factory-studio/",
   "windowsExeUrl": "",
+  "macDmgUrl": "",
   "catalogPatchUrl": ""
 }
