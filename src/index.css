@@ -1,0 +1,323 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --neural-amber: #ff9e2c;
+    --neural-gold: #ffd166;
+    --neural-cyan: #7dd3fc;
+    --neural-lavender: #c4b5fd;
+    --neural-mint: #6ee7b7;
+    --neural-coral: #ef4444;
+  }
+
+  html, body, #root {
+    height: 100%;
+    font-family: var(--font-sans);
+  }
+
+  /* White-Paper Neumorphism Light Skin (XUAN / NEURAL Ep.6 inspired) */
+  body {
+    background: linear-gradient(145deg, #f4f6fa 0%, #eaedf4 100%);
+    color: #0f172a;
+  }
+
+  /* Deep Charcoal Void Dark Skin (XUAN / NEURAL Ep.5 inspired) */
+  .dark body,
+  html.dark body {
+    background: radial-gradient(circle at 55% 42%, #141722 0%, #090a0f 58%, #06070b 100%);
+    color: #f3f4f6;
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Crisp custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.65);
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 209, 102, 0.22);
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 209, 102, 0.42);
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  opacity: 0.5;
+}
+
+/* Dual-skin Glass / Paper Neumorphism Surfaces */
+.neural-glass {
+  background: rgba(244, 246, 250, 0.86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 2px 14px rgba(148, 163, 184, 0.16);
+}
+.dark .neural-glass {
+  background: rgba(14, 16, 23, 0.78);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.neural-card {
+  background: rgba(246, 248, 252, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    -5px -5px 12px rgba(255, 255, 255, 0.9),
+    5px 5px 14px rgba(163, 177, 198, 0.28);
+}
+.dark .neural-card {
+  background: rgba(18, 21, 29, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.neural-stage {
+  background: rgba(248, 250, 253, 0.36);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    -6px -6px 16px rgba(255, 255, 255, 0.85),
+    6px 6px 18px rgba(163, 177, 198, 0.24);
+}
+.dark .neural-stage {
+  background: rgba(12, 14, 21, 0.38);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+}
+
+/* Sculpted Floating Capsule Navigation (both Paper & Dark skins) */
+.neu-capsule {
+  background: #f0f2f7;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    -5px -5px 12px rgba(255, 255, 255, 0.95),
+    5px 5px 14px rgba(163, 177, 198, 0.32);
+}
+.dark .neu-capsule {
+  background: rgba(18, 21, 29, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 8px 26px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.neu-pill-active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow:
+    -2px -2px 6px rgba(255, 255, 255, 0.95),
+    3px 3px 8px rgba(163, 177, 198, 0.32),
+    inset 0 -2px 0 rgba(239, 68, 68, 0.75);
+}
+.dark .neu-pill-active {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+  box-shadow:
+    0 0 0 1px rgba(255, 209, 102, 0.38),
+    0 0 16px rgba(255, 158, 44, 0.16);
+}
+
+/* Sweeping linear border-beam inspired by @南曦设计 */
+@keyframes borderSweep {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.border-beam {
+  position: relative;
+}
+.border-beam::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 209, 102, 0.55) 22%,
+    rgba(125, 211, 252, 0.55) 45%,
+    transparent 65%,
+    rgba(196, 181, 253, 0.4) 85%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: borderSweep 7.5s linear infinite;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.55;
+}
+html:not(.dark) .border-beam::before {
+  opacity: 0.32;
+}
+
+/* Blueprint subtle grid background for diagram canvas */
+.canvas-grid-light {
+  background-color: rgba(242, 245, 250, 0.88);
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.canvas-grid-dark {
+  background-color: rgba(9, 10, 15, 0.72);
+  background-image:
+    radial-gradient(rgba(125, 211, 252, 0.08) 1px, transparent 1px),
+    linear-gradient(to right, rgba(51, 65, 85, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(51, 65, 85, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* SVG live dataflow animations */
+@keyframes flowDash {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes flowDashReverse {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 36;
+  }
+}
+
+@keyframes ledPulse {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes haloPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes slowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.svg-flow {
+  stroke-dasharray: 7 5;
+  animation: flowDash 1.15s linear infinite;
+}
+
+.svg-flow-slow {
+  stroke-dasharray: 6 6;
+  animation: flowDash 2.1s linear infinite;
+}
+
+.svg-flow-rev {
+  stroke-dasharray: 7 5;
+  animation: flowDashReverse 1.25s linear infinite;
+}
+
+.svg-led {
+  animation: ledPulse 1.8s ease-in-out infinite;
+}
+
+.svg-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: haloPulse 1.9s ease-out infinite;
+}
+
+.svg-spin-slow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: slowSpin 38s linear infinite;
+}
+
+/* Print styles for PDF report export */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+
+  html, body, #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-break-before {
+    page-break-before: always;
+    break-before: page;
+  }
+
+  .print-avoid-break {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
+
+.print-only {
+  display: none;
+}
