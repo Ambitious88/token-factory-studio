@@ -4,6 +4,7 @@ import { ArrowUpCircle, Download, RefreshCw, X } from 'lucide-react';
 import {
   APP_VERSION,
   applyWebHardRefresh,
+  detectClientOs,
   getDesktopUpdaterBridge,
   type UpdateCheckResult,
 } from '../utils/updater';
@@ -35,6 +36,8 @@ export const UpdateToastBanner: React.FC<UpdateToastBannerProps> = ({
 
   const remote = result.remote;
   const desktopBridge = getDesktopUpdaterBridge();
+  const os = detectClientOs();
+  const preferredDownloadUrl = os === 'mac' ? remote.macDmgUrl || remote.windowsExeUrl : remote.windowsExeUrl || remote.macDmgUrl;
 
   const handleUpgrade = () => {
     if (isPreview) {
@@ -46,8 +49,8 @@ export const UpdateToastBanner: React.FC<UpdateToastBannerProps> = ({
       void desktopBridge.installUpdate(remote);
       return;
     }
-    if (remote.windowsExeUrl) {
-      window.open(remote.windowsExeUrl, '_blank', 'noreferrer');
+    if (preferredDownloadUrl) {
+      window.open(preferredDownloadUrl, '_blank', 'noreferrer');
       return;
     }
     void applyWebHardRefresh();

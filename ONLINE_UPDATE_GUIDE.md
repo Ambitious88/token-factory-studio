@@ -80,16 +80,30 @@ git push -u origin main
 
 ---
 
-### 方式 C：未来 Windows `.exe` 桌面版自动升级
+### 方式 C：一键发布 Windows `.exe` + macOS `.dmg` 桌面安装包（GitHub Actions 云端双系统打包）
 
-软件已内置两种标准升级源解析能力，无需改代码即可切换：
+仓库已内置 [`.github/workflows/release-desktop.yml`](.github/workflows/release-desktop.yml) 与 [`electron-builder.yml`](electron-builder.yml)，**不需要拥有苹果电脑**，只要推送一个版本标签，GitHub 会自动并行打包 4 种安装包（内嵌 SQLite 数据库，开箱即用）：
 
-1. **GitHub Releases API 源**（推荐个人/小团队）：
-   - 在版本更新中心将「在线更新源」设为：
-     ```text
-     https://api.github.com/repos/你的用户名/token-factory-studio/releases/latest
-     ```
-   - 发版时在 GitHub 创建一个新 Release（Tag 填 `v1.3.0`），把打包好的 `.exe` 安装包和可选的 `catalog-patch.json` 作为附件上传。
-   - 客户端会自动识别 `.exe` 下载链接并在弹窗中提供下载按钮。
-2. **Electron / Tauri 自动静默安装桥接**：
-   - 软件已在 `src/utils/updater.ts` 预留 `window.tokenFactoryDesktop.installUpdate(remote)` 标准接口；后期封装 `.exe` 时只需注入该桥接（对接 `electron-updater` 或 Tauri Updater），更新弹窗会自动出现 **「静默安装并重启 (.exe)」** 按钮。
+- **Windows 安装版**：`TokenFactory-Studio-<version>-x64-nsis.exe`
+- **Windows 绿色便携版**：`TokenFactory-Studio-<version>-x64-portable.exe`
+- **macOS Apple Silicon (M1–M4)**：`TokenFactory-Studio-<version>-arm64.dmg`
+- **macOS Intel**：`TokenFactory-Studio-<version>-x64.dmg`
+
+**发布命令（每次发版只需 2 行）：**
+```powershell
+git tag v1.2.0
+git push origin v1.2.0
+```
+等约 3–5 分钟，打开 [Releases 页面](https://github.com/Ambitious88/token-factory-studio/releases) 即可下载全部 4 个安装包；老版本软件也会自动检测到新版并提示升级！
+
+> **macOS 首次打开提示「已损坏 / 无法验证开发者」时**（开源未签名包正常现象），打开 Mac 终端执行一次即可：
+> ```bash
+> xattr -cr "/Applications/TokenFactory Studio.app"
+> ```
+
+> **本地 Windows 手动打包**：
+> ```powershell
+> npm.cmd install
+> npm.cmd run dist:win
+> ```
+> 安装包输出在 `release/` 目录。

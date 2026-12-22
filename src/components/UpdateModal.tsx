@@ -22,6 +22,7 @@ import {
   DEFAULT_UPDATE_URL,
   fetchCatalogPatch,
   getDesktopUpdaterBridge,
+  GITHUB_RELEASES_API_URL,
   loadUpdateSettings,
   parseCatalogPatchJson,
   saveUpdateSettings,
@@ -274,6 +275,17 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                     下载 Windows 安装包 (.exe)
                   </a>
                 )}
+                {latestResult.remote.macDmgUrl && (
+                  <a
+                    href={latestResult.remote.macDmgUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-blue-400 text-slate-800 dark:text-slate-100 font-semibold"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    下载 macOS 安装包 (.dmg)
+                  </a>
+                )}
                 {latestResult.remote.webUrl && (
                   <a
                     href={latestResult.remote.webUrl}
@@ -314,12 +326,12 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 onClick={() =>
                   handleSaveSettings({
                     ...settings,
-                    updateUrl: 'https://api.github.com/repos/你的用户名/token-factory-studio/releases/latest',
+                    updateUrl: GITHUB_RELEASES_API_URL,
                   })
                 }
                 className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 hover:border-blue-400 text-slate-600 dark:text-slate-300 cursor-pointer"
               >
-                GitHub Releases 模板
+                GitHub Releases (Ambitious88)
               </button>
               <button
                 type="button"

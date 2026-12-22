@@ -1,0 +1,218 @@
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs');
+
+let sqliteDb = null;
+let jsonStorePath = '';
+
+function initDatabase() {
+  const userDataDir = app.getPath('userData');
+  fs.mkdirSync(userDataDir, { recursive: true });
+  jsonStorePath = path.join(userDataDir, 'token_factory_exports.json');
+
+  try {
+    // Electron 35+ (Node 22+) built-in zero-dependency SQLite
+    const { DatabaseSync } = require('node:sqlite');
+    const dbPath = path.join(userDataDir, 'token_factory.db');
+    sqliteDb = new DatabaseSync(dbPath);
+    sqliteDb.exec(`
+      CREATE TABLE IF NOT EXISTS export_records (
+        id             TEXT PRIMARY KEY,
+        exported_at    TEXT NOT NULL,
+        format         TEXT NOT NULL,
+        file_name      TEXT NOT NULL,
+        project_id     TEXT NOT NULL,
+        project_name   TEXT NOT NULL,
+        customer_name  TEXT NOT NULL,
+        model_summary  TEXT NOT NULL,
+        server_summary TEXT NOT NULL,
+        total_gpus     INTEGER NOT NULL,
+        capex_wan      REAL NOT NULL,
+        boundary_label TEXT NOT NULL,
+        snapshot_json  TEXT NOT NULL,
+        record_json    TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_exports_time ON export_records(exported_at DESC);
+    `);
+  } catch (err) {
+    console.warn('[TokenFactory] node:sqlite unavailable, falling back to JSON store:', err && err.message ? err.message : err);
+    sqliteDb = null;
+    if (!fs.existsSync(jsonStorePath)) {
+      fs.writeFileSync(jsonStorePath, '[]', 'utf-8');
+    }
+  }
+}
+
+function readJsonExports() {
+  try {
+    const raw = fs.readFileSync(jsonStorePath, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeJsonExports(list) {
+  fs.writeFileSync(jsonStorePath, JSON.stringify(list, null, 2), 'utf-8');
+}
+
+function registerIpcHandlers() {
+  ipcMain.handle('db:list-exports', async () => {
+    if (sqliteDb) {
+      const rows = sqliteDb
+        .prepare('SELECT record_json FROM export_records ORDER BY exported_at DESC')
+        .all();
+      return rows
+        .map((r) => {
+          try {
+            return JSON.parse(r.record_json);
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean);
+    }
+    return readJsonExports().sort((a, b) => String(b.exportedAt || '').localeCompare(String(a.exportedAt || '')));
+  });
+
+  ipcMain.handle('db:add-export', async (_event, record) => {
+    if (!record || typeof record !== 'object' || !record.id) return;
+    if (sqliteDb) {
+      const stmt = sqliteDb.prepare(`
+        INSERT OR REPLACE INTO export_records (
+          id, exported_at, format, file_name, project_id, project_name,
+          customer_name, model_summary, server_summary, total_gpus,
+          capex_wan, boundary_label, snapshot_json, record_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      stmt.run(
+        String(record.id),
+        String(record.exportedAt || new Date().toISOString()),
+        String(record.format || 'json'),
+        String(record.fileName || ''),
+        String(record.projectId || ''),
+        String(record.projectName || ''),
+        String(record.customerName || ''),
+        String(record.modelSummary || ''),
+        String(record.serverSummary || ''),
+        Number(record.totalGpus || 0),
+        Number(record.capexWan || 0),
+        String(record.boundaryLabel || ''),
+        JSON.stringify(record.snapshot || null),
+        JSON.stringify(record)
+      );
+      return;
+    }
+    const list = readJsonExports().filter((item) => item.id !== record.id);
+    list.unshift(record);
+    writeJsonExports(list);
+  });
+
+  ipcMain.handle('db:delete-export', async (_event, id) => {
+    if (sqliteDb) {
+      sqliteDb.prepare('DELETE FROM export_records WHERE id = ?').run(String(id));
+      return;
+    }
+    const next = readJsonExports().filter((item) => item.id !== id);
+    writeJsonExports(next);
+  });
+
+  ipcMain.handle('db:clear-exports', async () => {
+    if (sqliteDb) {
+      sqliteDb.exec('DELETE FROM export_records');
+      return;
+    }
+    writeJsonExports([]);
+  });
+
+  ipcMain.handle('llm:proxy-request', async (_event, req) => {
+    try {
+      const targetUrl = String((req && req.targetUrl) || '');
+      const parsed = new URL(targetUrl);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return { ok: false, status: 400, text: JSON.stringify({ error: '仅支持 http/https 协议目标地址' }) };
+      }
+      const headers = {};
+      for (const [k, v] of Object.entries((req && req.headers) || {})) {
+        if (typeof v === 'string' && k.toLowerCase() !== 'host') {
+          headers[k] = v;
+        }
+      }
+      const upstream = await fetch(parsed.toString(), {
+        method: (req && req.method) || 'POST',
+        headers,
+        body: req && typeof req.body === 'string' ? req.body : undefined,
+      });
+      const text = await upstream.text();
+      return { ok: upstream.ok, status: upstream.status, text };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 502,
+        text: JSON.stringify({ error: err && err.message ? err.message : String(err) }),
+      };
+    }
+  });
+
+  ipcMain.handle('desktop:open-external', async (_event, targetUrl) => {
+    if (typeof targetUrl !== 'string') return;
+    try {
+      const parsed = new URL(targetUrl);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        await shell.openExternal(parsed.toString());
+      }
+    } catch {
+      // ignore invalid URL
+    }
+  });
+}
+
+function createWindow() {
+  const mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 1100,
+    minHeight: 700,
+    title: 'TokenFactory Studio',
+    autoHideMenuBar: true,
+    backgroundColor: '#0b0e14',
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.cjs'),
+    },
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+
+  const devUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devUrl) {
+    void mainWindow.loadURL(devUrl);
+  } else {
+    void mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  }
+}
+
+app.whenReady().then(() => {
+  initDatabase();
+  registerIpcHandlers();
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});

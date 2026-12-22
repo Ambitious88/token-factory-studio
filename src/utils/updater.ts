@@ -7,6 +7,8 @@ export const BUILD_DATE: string =
 
 export const UPDATER_SETTINGS_KEY = 'token_factory_updater_v1';
 export const DEFAULT_UPDATE_URL = './version.json';
+export const GITHUB_RELEASES_API_URL =
+  'https://api.github.com/repos/Ambitious88/token-factory-studio/releases/latest';
 
 export interface RemoteVersionManifest {
   version: string;
@@ -15,6 +17,7 @@ export interface RemoteVersionManifest {
   releaseNotes: string[];
   webUrl?: string;
   windowsExeUrl?: string;
+  macDmgUrl?: string;
   catalogPatchUrl?: string;
   sha256?: string;
   sourceType: 'manifest' | 'github';
@@ -41,21 +44,33 @@ export interface UpdateCheckResult {
   checkedAt: string;
 }
 
+export function detectClientOs(): 'win' | 'mac' | 'other' {
+  if (typeof window === 'undefined') return 'other';
+  const bridgePlatform = (window as unknown as { tokenFactoryDesktop?: { platform?: string } }).tokenFactoryDesktop?.platform;
+  if (bridgePlatform === 'darwin') return 'mac';
+  if (bridgePlatform === 'win32') return 'win';
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  if (/Macintosh|Mac OS X/i.test(ua)) return 'mac';
+  if (/Windows/i.test(ua)) return 'win';
+  return 'other';
+}
+
 export function loadUpdateSettings(): UpdateSettings {
+  const defaultUrl = getDesktopUpdaterBridge() ? GITHUB_RELEASES_API_URL : DEFAULT_UPDATE_URL;
   try {
     const raw = localStorage.getItem(UPDATER_SETTINGS_KEY);
     if (!raw) {
-      return { updateUrl: DEFAULT_UPDATE_URL, autoCheckOnStart: true };
+      return { updateUrl: defaultUrl, autoCheckOnStart: true };
     }
     const parsed = JSON.parse(raw) as Partial<UpdateSettings>;
     return {
-      updateUrl: typeof parsed.updateUrl === 'string' && parsed.updateUrl.trim() ? parsed.updateUrl.trim() : DEFAULT_UPDATE_URL,
+      updateUrl: typeof parsed.updateUrl === 'string' && parsed.updateUrl.trim() ? parsed.updateUrl.trim() : defaultUrl,
       autoCheckOnStart: typeof parsed.autoCheckOnStart === 'boolean' ? parsed.autoCheckOnStart : true,
       lastCheckedAt: typeof parsed.lastCheckedAt === 'string' ? parsed.lastCheckedAt : undefined,
       skippedVersion: typeof parsed.skippedVersion === 'string' ? parsed.skippedVersion : undefined,
     };
   } catch {
-    return { updateUrl: DEFAULT_UPDATE_URL, autoCheckOnStart: true };
+    return { updateUrl: defaultUrl, autoCheckOnStart: true };
   }
 }
 
@@ -112,6 +127,8 @@ export function parseRemoteRelease(raw: unknown): RemoteVersionManifest {
       .slice(0, 12);
 
     let windowsExeUrl = '';
+    let macDmgUrl = '';
+    let macFallbackDmgUrl = '';
     let catalogPatchUrl = '';
     if (Array.isArray(obj.assets)) {
       for (const asset of obj.assets) {
@@ -122,6 +139,13 @@ export function parseRemoteRelease(raw: unknown): RemoteVersionManifest {
         if (!dlUrl) continue;
         if (!windowsExeUrl && (name.endsWith('.exe') || name.endsWith('.msi'))) {
           windowsExeUrl = dlUrl;
+        }
+        if (name.endsWith('.dmg')) {
+          if (name.includes('arm64')) {
+            macDmgUrl = dlUrl;
+          } else if (!macFallbackDmgUrl) {
+            macFallbackDmgUrl = dlUrl;
+          }
         }
         if (!catalogPatchUrl && name.includes('catalog') && name.endsWith('.json')) {
           catalogPatchUrl = dlUrl;
@@ -135,6 +159,7 @@ export function parseRemoteRelease(raw: unknown): RemoteVersionManifest {
       releaseNotes: releaseNotes.length > 0 ? releaseNotes : ['详见 GitHub Release 发布说明'],
       webUrl: typeof obj.html_url === 'string' ? obj.html_url : undefined,
       windowsExeUrl: windowsExeUrl || undefined,
+      macDmgUrl: macDmgUrl || macFallbackDmgUrl || undefined,
       catalogPatchUrl: catalogPatchUrl || undefined,
       sourceType: 'github',
     };
@@ -162,6 +187,10 @@ export function parseRemoteRelease(raw: unknown): RemoteVersionManifest {
     windowsExeUrl:
       typeof obj.windowsExeUrl === 'string' && obj.windowsExeUrl.trim()
         ? obj.windowsExeUrl.trim()
+        : undefined,
+    macDmgUrl:
+      typeof obj.macDmgUrl === 'string' && obj.macDmgUrl.trim()
+        ? obj.macDmgUrl.trim()
         : undefined,
     catalogPatchUrl:
       typeof obj.catalogPatchUrl === 'string' && obj.catalogPatchUrl.trim()

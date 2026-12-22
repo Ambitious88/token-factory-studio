@@ -1,0 +1,37 @@
+appId: com.tokenfactory.studio
+productName: TokenFactory Studio
+directories:
+  output: release
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: TokenFactory-Studio-${version}-${arch}-${target}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: TokenFactory Studio
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  artifactName: TokenFactory-Studio-${version}-${arch}.${ext}
+  identity: null
+publish:
+  - provider: github
+    owner: Ambitious88
+    repo: token-factory-studio

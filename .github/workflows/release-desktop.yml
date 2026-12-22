@@ -1,0 +1,78 @@
+name: Release Desktop (Windows & macOS)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web assets
+        run: npm run build
+
+      - name: Package Windows (.exe NSIS & Portable)
+        if: runner.os == 'Windows'
+        run: npx electron-builder --win --publish never
+
+      - name: Package macOS (.dmg arm64 & x64)
+        if: runner.os == 'macOS'
+        run: npx electron-builder --mac --publish never
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            release/*.exe
+            release/*.dmg
+          if-no-files-found: error
+
+  publish-release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          body: |
+            ### 桌面安装包说明（内嵌 SQLite 数据库，开箱即用、无需单独装数据库）
+            - **Windows 安装版**：`*-x64-nsis.exe`（标准安装向导，升级不丢历史方案与导出台账）
+            - **Windows 绿色便携版**：`*-x64-portable.exe`（免安装，拷 U 盘双击即用）
+            - **macOS Apple Silicon (M1/M2/M3/M4)**：`*-arm64.dmg`
+            - **macOS Intel**：`*-x64.dmg`
+
+            > **macOS 首次打开提示「已损坏 / 无法验证开发者」时**（开源未签名包正常现象），打开终端执行一次即可：
+            > ```bash
+            > xattr -cr "/Applications/TokenFactory Studio.app"
+            > ```
