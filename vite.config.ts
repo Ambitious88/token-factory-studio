@@ -85,7 +85,7 @@ function createLlmProxyPlugin(): Plugin {
 export default defineConfig({
   base: './',
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version || '1.3.3'),
+    __APP_VERSION__: JSON.stringify(pkg.version || '1.4.0'),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString().slice(0, 10)),
   },
   plugins: [react(), tailwindcss(), createLlmProxyPlugin()],
@@ -100,7 +100,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('pptxgenjs')) return 'vendor-pptx';
+            if (id.includes('pptxgenjs') || id.includes('jszip')) return 'vendor-pptx';
             if (id.includes('xlsx')) return 'vendor-xlsx';
             if (id.includes('lucide-react')) return 'vendor-icons';
             if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';

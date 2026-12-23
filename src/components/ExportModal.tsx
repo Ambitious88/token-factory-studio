@@ -1,15 +1,25 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  CheckCircle2,
   FileCode2,
   FileJson,
   FileSpreadsheet,
   FileText,
   History,
+  Palette,
   Presentation,
   Printer,
+  Trash2,
+  Upload,
   X,
 } from 'lucide-react';
-import type { CalculatedSolution, ExportFormat } from '../types';
+import type {
+  CalculatedSolution,
+  ExportFormat,
+  PptTemplateApplyOptions,
+  PptTemplateProfile,
+} from '../types';
+import { exportToWord } from '../utils/docxExporter';
 import {
   exportBomToCsv,
   exportProjectJson,
@@ -18,6 +28,7 @@ import {
   exportToPptx,
   type ExportSvgRefs,
 } from '../utils/exporters';
+import { DEFAULT_PPT_TEMPLATE_OPTIONS, parsePptxTemplateFile } from '../utils/pptTemplate';
 
 interface ExportModalProps {
   open: boolean;
@@ -28,6 +39,10 @@ interface ExportModalProps {
   onPreparePrint?: () => void;
   exportHistoryCount?: number;
   onOpenHistory?: () => void;
+  pptTemplate?: PptTemplateProfile | null;
+  pptTemplateOptions?: PptTemplateApplyOptions;
+  onPptTemplateChange?: (tpl: PptTemplateProfile | null) => void;
+  onPptTemplateOptionsChange?: (opts: PptTemplateApplyOptions) => void;
 }
 
 export const ExportModal: React.FC<ExportModalProps> = ({
@@ -39,9 +54,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onPreparePrint,
   exportHistoryCount = 0,
   onOpenHistory,
+  pptTemplate = null,
+  pptTemplateOptions = DEFAULT_PPT_TEMPLATE_OPTIONS,
+  onPptTemplateChange,
+  onPptTemplateOptionsChange,
 }) => {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [tplBusy, setTplBusy] = useState(false);
+  const [tplError, setTplError] = useState<string | null>(null);
+  const tplInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
 
@@ -51,13 +73,40 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
   };
 
+  const handleUploadPptTemplate = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setTplBusy(true);
+    setTplError(null);
+    try {
+      const parsed = await parsePptxTemplateFile(file);
+      onPptTemplateChange?.(parsed);
+      setMsg(
+        `已加载 PPT 模板「${parsed.fileName}」（${parsed.aspectLabel} · 字体 ${parsed.majorFont}${parsed.coverBgDataUrl ? ' · 含封面底图' : ''}${parsed.contentBgDataUrl ? ' · 含正文底图' : ''}${parsed.logoDataUrl ? ' · 含企业Logo' : ''}），导出 PPTX 时将自动套用。`
+      );
+    } catch (err) {
+      setTplError(err instanceof Error ? err.message : '解析 PPT 模板失败，请确认文件为 .pptx 或 .potx 格式。');
+    } finally {
+      setTplBusy(false);
+    }
+  };
+
   const runPptx = async () => {
     setBusy('pptx');
-    setMsg('正在渲染高清架构图并生成 9 页汇报 PPTX…');
+    setMsg(
+      pptTemplate
+        ? `正在套用模板「${pptTemplate.fileName}」渲染高清架构图并生成汇报 PPTX…`
+        : '正在渲染高清架构图并生成完整汇报 PPTX…'
+    );
     try {
-      const fileName = await exportToPptx(solution, getExportSvgRefs());
+      const fileName = await exportToPptx(solution, getExportSvgRefs(), pptTemplate, pptTemplateOptions);
       record('pptx', fileName);
-      setMsg('PPTX 汇报稿已生成、开始下载，并已记入本地导出台账。');
+      setMsg(
+        pptTemplate
+          ? `PPTX 汇报稿（已套用模板「${pptTemplate.fileName}」）已生成并开始下载，已记入本地导出台账。`
+          : 'PPTX 汇报稿已生成、开始下载，并已记入本地导出台账。'
+      );
     } catch (err) {
       setMsg(`导出 PPTX 失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -65,19 +114,45 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     }
   };
 
+  const runDocx = async () => {
+    setBusy('docx');
+    setMsg('正在渲染 5 张高清架构图并编排 10 章完整版 Word 技术方案书（.docx）…');
+    try {
+      const fileName = await exportToWord(solution, getExportSvgRefs());
+      record('docx', fileName);
+      setMsg('Word 完整版技术方案书（.docx）已生成、开始下载，并已记入本地导出台账。');
+    } catch (err) {
+      setMsg(`导出 Word 方案书失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const items = [
     {
+      id: 'docx',
+      title: 'Word 完整版技术方案书（.docx 拿来即用）',
+      desc: '含专业封面、自动目录、10 章完整架构正文、5 张高清内嵌架构图、八大硬件核查点、BOM/机柜/诊断/TCO 及实施验收标准表。',
+      icon: FileText,
+      color: 'bg-sky-600 hover:bg-sky-700',
+      badge: '推荐交付',
+      action: runDocx,
+    },
+    {
       id: 'pptx',
-      title: '完整汇报稿 PPTX（9 页 16:9）',
-      desc: '含封面、核心 KPI、5 张高清架构/解剖图、BOM 表、机房 TCO 与诊断结论，直接用于客户汇报。',
+      title: pptTemplate ? '汇报稿 PPTX（已套用企业模板）' : '完整汇报稿 PPTX（16:9 汇报版）',
+      desc: pptTemplate
+        ? `将自动应用「${pptTemplate.fileName}」主题色、字体、底图与 Logo，含封面、核心 KPI、多张高清架构图、自动分页 BOM 与封底。`
+        : '含封面、核心 KPI、5 张高清架构/解剖图、自动分页 BOM、机房 TCO、诊断结论与封底，支持上方上传自定义 PPT 模板。',
       icon: Presentation,
       color: 'bg-orange-600 hover:bg-orange-700',
+      badge: pptTemplate ? '已载入模板' : undefined,
       action: runPptx,
     },
     {
       id: 'xlsx',
       title: 'Excel 工作簿（.xlsx 四张表）',
-      desc: '包含「方案总览」「硬件BOM清单」「机柜部署明细」「TCO与诊断」四个结构化工作表。',
+      desc: '包含「方案总览」「硬件与软件BOM清单」「机柜部署明细」「TCO与诊断」四个结构化工作表。',
       icon: FileSpreadsheet,
       color: 'bg-emerald-600 hover:bg-emerald-700',
       action: () => {
@@ -101,7 +176,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     {
       id: 'md',
       title: 'Markdown 技术方案书（.md）',
-      desc: '完整中文结构化技术文档，可直接粘贴至 Notion / 飞书 / 语雀 / Git 文档库。',
+      desc: '轻量中文结构化技术文档，可直接粘贴至 Notion / 飞书 / 语雀 / Git 文档库。',
       icon: FileText,
       color: 'bg-blue-600 hover:bg-blue-700',
       action: () => {
@@ -139,8 +214,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
+      <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 shrink-0">
           <div className="min-w-0">
             <h2 className="text-base font-bold text-slate-900 dark:text-white">导出方案交付物</h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -167,35 +242,213 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           </div>
         </div>
 
-        <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {items.map((it) => {
-            const Icon = it.icon;
-            return (
-              <button
-                key={it.id}
-                disabled={busy !== null}
-                onClick={it.action}
-                className="text-left rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-sm transition-all disabled:opacity-60 flex flex-col gap-2 bg-slate-50/40 dark:bg-slate-800/40 cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-8 h-8 rounded-lg ${it.color} text-white flex items-center justify-center shrink-0`}>
-                    <Icon className="w-4 h-4" />
+        <div className="overflow-y-auto p-5 space-y-4">
+          {/* PPT Template Upload & Preview Bar */}
+          <div className="rounded-xl border border-orange-200/80 dark:border-orange-500/30 bg-orange-50/50 dark:bg-orange-950/20 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Palette className="w-4 h-4 text-orange-600 dark:text-orange-400 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                    <span>企业 PPT 模板定制（可选）</span>
+                    {pptTemplate && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
+                        <CheckCircle2 className="w-3 h-3" />
+                        已加载
+                      </span>
+                    )}
                   </div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">
-                    {busy === it.id ? '生成中…' : it.title}
-                  </span>
+                  <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                    上传公司标准 <code className="font-mono">.pptx / .potx</code> 模板，自动提取主题配色、字体、封面/正文底图与企业 Logo 套用至导出 PPT。
+                  </p>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">{it.desc}</p>
-              </button>
-            );
-          })}
-        </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <input
+                  ref={tplInputRef}
+                  type="file"
+                  accept=".pptx,.potx"
+                  className="hidden"
+                  onChange={handleUploadPptTemplate}
+                />
+                <button
+                  type="button"
+                  id="btn-upload-ppt-template"
+                  disabled={tplBusy || busy !== null}
+                  onClick={() => tplInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{tplBusy ? '解析中…' : pptTemplate ? '更换 PPT 模板' : '上传 PPT 模板'}</span>
+                </button>
+                {pptTemplate && (
+                  <button
+                    type="button"
+                    id="btn-clear-ppt-template"
+                    onClick={() => {
+                      onPptTemplateChange?.(null);
+                      setMsg('已清除自定义 PPT 模板，恢复使用默认商务风格。');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-rose-400 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer"
+                    title="恢复默认样式"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>清除</span>
+                  </button>
+                )}
+              </div>
+            </div>
 
-        {msg && (
-          <div className="mx-5 mb-4 px-3.5 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-xs text-blue-700 dark:text-blue-300">
-            {msg}
+            {tplError && (
+              <div className="rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-[11px]">
+                {tplError}
+              </div>
+            )}
+
+            {pptTemplate && (
+              <div className="rounded-lg border border-orange-200/70 dark:border-white/10 bg-white/85 dark:bg-slate-900/70 p-2.5 space-y-2 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[240px]" title={pptTemplate.fileName}>
+                      {pptTemplate.fileName}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono text-[10px]">
+                      {pptTemplate.aspectLabel}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px]">
+                      字体：{pptTemplate.majorFont}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {pptTemplate.swatches.map((hex) => (
+                      <span
+                        key={hex}
+                        title={`#${hex}`}
+                        className="w-4 h-4 rounded-full border border-slate-300 dark:border-slate-600 shadow-2xs"
+                        style={{ backgroundColor: `#${hex}` }}
+                      />
+                    ))}
+                    {pptTemplate.coverBgDataUrl && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9.5px] font-semibold">
+                        封面底图
+                      </span>
+                    )}
+                    {pptTemplate.contentBgDataUrl && (
+                      <span className="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[9.5px] font-semibold">
+                        正文底图
+                      </span>
+                    )}
+                    {pptTemplate.logoDataUrl && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-semibold">
+                        企业Logo
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800 text-[10.5px] text-slate-600 dark:text-slate-300">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pptTemplateOptions.applyColorsAndFonts}
+                      onChange={(e) =>
+                        onPptTemplateOptionsChange?.({
+                          ...pptTemplateOptions,
+                          applyColorsAndFonts: e.target.checked,
+                        })
+                      }
+                      className="accent-orange-600"
+                    />
+                    <span>套用模板主题色与字体</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pptTemplateOptions.applyBackgrounds}
+                      onChange={(e) =>
+                        onPptTemplateOptionsChange?.({
+                          ...pptTemplateOptions,
+                          applyBackgrounds: e.target.checked,
+                        })
+                      }
+                      className="accent-orange-600"
+                    />
+                    <span>套用模板底图</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pptTemplateOptions.applyLogo}
+                      onChange={(e) =>
+                        onPptTemplateOptionsChange?.({
+                          ...pptTemplateOptions,
+                          applyLogo: e.target.checked,
+                        })
+                      }
+                      className="accent-orange-600"
+                    />
+                    <span>自动嵌入企业 Logo</span>
+                  </label>
+                  {pptTemplate.contentBgDataUrl && (
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={pptTemplateOptions.preserveTemplateHeader}
+                        onChange={(e) =>
+                          onPptTemplateOptionsChange?.({
+                            ...pptTemplateOptions,
+                            preserveTemplateHeader: e.target.checked,
+                          })
+                        }
+                        className="accent-orange-600"
+                      />
+                      <span>透明页眉（保留模板顶栏）</span>
+                    </label>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
-        )}
+
+          {/* Export Format Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {items.map((it) => {
+              const Icon = it.icon;
+              return (
+                <button
+                  key={it.id}
+                  id={`btn-export-${it.id}`}
+                  disabled={busy !== null}
+                  onClick={it.action}
+                  className="text-left rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 hover:border-blue-400 dark:hover:border-blue-600 hover:shadow-sm transition-all disabled:opacity-60 flex flex-col gap-2 bg-slate-50/40 dark:bg-slate-800/40 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className={`w-8 h-8 rounded-lg ${it.color} text-white flex items-center justify-center shrink-0`}>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {busy === it.id ? '生成中…' : it.title}
+                      </span>
+                    </div>
+                    {it.badge && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[9.5px] font-bold shrink-0">
+                        {it.badge}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">{it.desc}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          {msg && (
+            <div className="px-3.5 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-xs text-blue-700 dark:text-blue-300">
+              {msg}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

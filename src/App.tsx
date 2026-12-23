@@ -57,8 +57,15 @@ import type {
   ExportFormat,
   ExportRecord,
   MainTab,
+  PptTemplateApplyOptions,
+  PptTemplateProfile,
   SolutionInput,
 } from './types';
+import {
+  DEFAULT_PPT_TEMPLATE_OPTIONS,
+  loadSavedPptTemplate,
+  savePptTemplate,
+} from './utils/pptTemplate';
 import { DiagramViewport } from './components/diagrams/DiagramViewport';
 import { OverallArchitectureSvg } from './components/diagrams/OverallArchitectureSvg';
 import {
@@ -268,6 +275,15 @@ export function App() {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
+  const [pptTemplate, setPptTemplate] = useState<PptTemplateProfile | null>(loadSavedPptTemplate);
+  const [pptTemplateOptions, setPptTemplateOptions] = useState<PptTemplateApplyOptions>(
+    DEFAULT_PPT_TEMPLATE_OPTIONS
+  );
+
+  const handlePptTemplateChange = useCallback((tpl: PptTemplateProfile | null) => {
+    setPptTemplate(tpl);
+    savePptTemplate(tpl);
+  }, []);
 
   // Track visited top-level modes for Keep-Alive (lazy-mounted after 1 painted loader frame, then hidden via CSS)
   const [mountedModes, setMountedModes] = useState<Record<AppUiMode, boolean>>(() => ({
@@ -1553,6 +1569,10 @@ export function App() {
             onPreparePrint={() => flushSync(() => setIsPrinting(true))}
             exportHistoryCount={exportRecords.length}
             onOpenHistory={() => setExportHistoryOpen(true)}
+            pptTemplate={pptTemplate}
+            pptTemplateOptions={pptTemplateOptions}
+            onPptTemplateChange={handlePptTemplateChange}
+            onPptTemplateOptionsChange={setPptTemplateOptions}
           />
         )}
       </Suspense>

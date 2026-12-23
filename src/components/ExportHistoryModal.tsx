@@ -22,6 +22,7 @@ interface ExportHistoryModalProps {
 
 const FORMAT_BADGE: Record<ExportFormat, string> = {
   pptx: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+  docx: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
   xlsx: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   csv: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
   md: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
@@ -125,7 +126,7 @@ export const ExportHistoryModal: React.FC<ExportHistoryModalProps> = ({
             />
           </div>
           <div className="flex items-center gap-1 flex-wrap">
-            {(['all', 'pptx', 'xlsx', 'csv', 'md', 'json', 'pdf'] as const).map((fmt) => (
+            {(['all', 'docx', 'pptx', 'xlsx', 'csv', 'md', 'json', 'pdf'] as const).map((fmt) => (
               <button
                 key={fmt}
                 type="button"
@@ -148,7 +149,7 @@ export const ExportHistoryModal: React.FC<ExportHistoryModalProps> = ({
             <div className="py-16 text-center text-xs text-slate-400 space-y-1.5">
               <History className="w-8 h-8 mx-auto opacity-40" />
               <div>暂无匹配的导出记录</div>
-              <div className="text-[11px]">每次导出 PPTX / Excel / CSV / Markdown / JSON / PDF 都会自动入库保存快照。</div>
+              <div className="text-[11px]">每次导出 Word / PPTX / Excel / CSV / Markdown / JSON / PDF 都会自动入库保存快照。</div>
             </div>
           ) : (
             <table className="w-full text-left border-collapse text-xs">

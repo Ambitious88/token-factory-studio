@@ -905,7 +905,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
                   className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-rose-500 hover:bg-rose-600 text-white dark:bg-white dark:hover:bg-amber-50 dark:text-slate-950 text-xs font-bold shadow-md cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  一键导出 PPT / Excel / PDF
+                  一键导出 Word / PPT / Excel
                 </button>
               </div>
             </div>

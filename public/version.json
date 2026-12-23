@@ -1,11 +1,11 @@
 {
-  "version": "1.3.3",
+  "version": "1.4.0",
   "releaseDate": "2026-12-23",
   "minSupportedVersion": "1.0.0",
   "releaseNotes": [
-    "大幅优化切页与交互流畅度：修复背景粒子动画重复调度、按需懒挂载离屏与打印 SVG、引入五大模式 Keep-Alive 缓存与首次进入即时加载过渡动画（WorkspaceLoader）",
-    "优化启动与界面体验：放慢 Web 与桌面端启动动画节奏；顶部版本更新按钮改为仅在检测到新版本时显示，界面更简洁",
-    "模型百科升级至 2026.12 最新阵容（98 款全量模型：68 款开源可部署 + 30 款闭源旗舰），并修复热更新计数、SQLite 快照、PPTX BOM 分页、IndexedDB 连接释放等 9 项 Bug"
+    "新增 Word 完整版技术方案书（.docx）一键导出：包含专业封面、自动目录、10 章完整技术方案正文、5 张高清内嵌架构图、八大服务器硬件核查点、BOM/机柜/TCO/诊断及五阶段实施与验收标准表，导出即可直接交付客户",
+    "导出 PPTX 支持上传自定义企业 PPT 模板（.pptx / .potx）：自动解析模板主题配色、字体、封面/正文底图与企业 Logo 并支持透明页眉与一键套用，同时新增多模型混部页与封底页",
+    "全面完成切页流畅度优化（Keep-Alive 缓存 + WorkspaceLoader 即时加载动效）、2026.12 最新 98 款全量模型百科升级与 9 项核心 Bug 修复"
   ],
   "webUrl": "https://ambitious88.github.io/token-factory-studio/",
   "windowsExeUrl": "",

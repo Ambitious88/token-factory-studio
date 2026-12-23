@@ -688,7 +688,41 @@ export interface AiChatMessage {
 }
 
 // === Export Ledger Database & Future Desktop EXE Bridge ===
-export type ExportFormat = 'pptx' | 'xlsx' | 'csv' | 'md' | 'json' | 'pdf';
+export type ExportFormat = 'pptx' | 'docx' | 'xlsx' | 'csv' | 'md' | 'json' | 'pdf';
+
+export interface PptTemplateProfile {
+  id: string;
+  fileName: string;
+  uploadedAt: string;
+  slideWidthIn: number;
+  slideHeightIn: number;
+  aspectLabel: string;
+  primaryColor: string;
+  secondaryColor: string;
+  darkColor: string;
+  lightBgColor: string;
+  textColor: string;
+  subTextColor: string;
+  swatches: string[];
+  majorFont: string;
+  minorFont: string;
+  isCoverDark: boolean;
+  isContentDark: boolean;
+  coverBgColor?: string;
+  contentBgColor?: string;
+  coverBgDataUrl?: string;
+  contentBgDataUrl?: string;
+  logoDataUrl?: string;
+  logoAspect?: number;
+  slideCount: number;
+}
+
+export interface PptTemplateApplyOptions {
+  applyColorsAndFonts: boolean;
+  applyBackgrounds: boolean;
+  applyLogo: boolean;
+  preserveTemplateHeader: boolean;
+}
 
 export interface ExportRecord {
   id: string;
