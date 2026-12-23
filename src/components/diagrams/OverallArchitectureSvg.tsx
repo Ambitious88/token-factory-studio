@@ -122,13 +122,6 @@ export const OverallArchitectureSvg: React.FC<OverallArchitectureSvgProps> = Rea
         <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill={c.amber} />
         </marker>
-        <filter id="glow-packet" x="-80%" y="-80%" width="260%" height="260%">
-          <feGaussianBlur stdDeviation="2.6" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
       </defs>
 
       {/* Canvas Background */}
@@ -709,16 +702,16 @@ export const OverallArchitectureSvg: React.FC<OverallArchitectureSvgProps> = Rea
         <g pointerEvents="none">
           {/* Request entering & traversing Layer 1 */}
           <path id="oa-l1-path" d="M 388 150 L 1040 150" fill="none" stroke="#38bdf8" strokeWidth="1.5" strokeOpacity="0.28" className="svg-flow" />
-          <circle r="4.5" fill="#38bdf8" filter="url(#glow-packet)">
+          <circle r="4.5" fill="#38bdf8">
             <animateMotion dur="3.0s" repeatCount="indefinite" path="M 388 150 L 1040 150" />
           </circle>
-          <circle r="3.5" fill="#e2b96f" filter="url(#glow-packet)">
+          <circle r="3.5" fill="#e2b96f">
             <animateMotion dur="3.0s" begin="1.5s" repeatCount="indefinite" path="M 388 150 L 1040 150" />
           </circle>
 
           {/* L1 -> L2 Router -> Pool */}
           <path d="M 585 198 L 585 220" fill="none" stroke="#38bdf8" strokeWidth="2.2" className="svg-flow" />
-          <circle r="4" fill="#38bdf8" filter="url(#glow-packet)">
+          <circle r="4" fill="#38bdf8">
             <animateMotion dur="1.4s" repeatCount="indefinite" path="M 585 198 L 585 224 L 290 224 L 290 250" />
           </circle>
 
@@ -745,11 +738,11 @@ export const OverallArchitectureSvg: React.FC<OverallArchitectureSvgProps> = Rea
                   return (
                     <g key={`mm-flow-${idx}`}>
                       <path d={pathD} fill="none" stroke={colColor} strokeWidth="1.6" strokeOpacity="0.45" className="svg-flow" />
-                      <circle r="3.8" fill={colColor} filter="url(#glow-packet)">
+                      <circle r="3.8" fill={colColor}>
                         <animateMotion dur={`${1.4 + idx * 0.2}s`} begin={`${idx * 0.16}s`} repeatCount="indefinite" path={pathD} />
                       </circle>
                       {dm.pdEnabled && (
-                        <circle r="3.2" fill="#fbbf24" filter="url(#glow-packet)">
+                        <circle r="3.2" fill="#fbbf24">
                           <animateMotion
                             dur="1.2s"
                             repeatCount="indefinite"
@@ -765,29 +758,29 @@ export const OverallArchitectureSvg: React.FC<OverallArchitectureSvgProps> = Rea
           })() : compute.workload.isDiffusion ? (
             <>
               {/* Animated Diffusion Pipeline: Router -> DiT Denoise -> 3D VAE Decode */}
-              <circle r="4.5" fill="#818cf8" filter="url(#glow-packet)">
+              <circle r="4.5" fill="#818cf8">
                 <animateMotion dur="1.7s" repeatCount="indefinite" path="M 388 298 L 430 298" />
               </circle>
               <path d="M 780 298 L 826 298" fill="none" stroke="#38bdf8" strokeWidth="2.4" className="svg-flow" />
-              <circle r="5" fill="#38bdf8" filter="url(#glow-packet)">
+              <circle r="5" fill="#38bdf8">
                 <animateMotion dur="1.3s" repeatCount="indefinite" path="M 780 298 L 826 298" />
               </circle>
-              <circle r="4" fill="#34d399" filter="url(#glow-packet)">
+              <circle r="4" fill="#34d399">
                 <animateMotion dur="2.1s" repeatCount="indefinite" path="M 970 242 C 970 208, 690 208, 690 198" />
               </circle>
             </>
           ) : compute.enablePdDisagg ? (
             <>
               {/* Router -> Prefill Prompt Burst */}
-              <circle r="4.5" fill="#f59e0b" filter="url(#glow-packet)">
+              <circle r="4.5" fill="#f59e0b">
                 <animateMotion dur="1.8s" repeatCount="indefinite" path="M 388 298 L 430 298" />
               </circle>
               {/* Prefill -> Decode RDMA KV Transfer */}
               <path d="M 720 298 L 796 298" fill="none" stroke="#f59e0b" strokeWidth="2.4" className="svg-flow" />
-              <circle r="5" fill="#fbbf24" filter="url(#glow-packet)">
+              <circle r="5" fill="#fbbf24">
                 <animateMotion dur="1.2s" repeatCount="indefinite" path="M 720 298 L 796 298" />
               </circle>
-              <circle r="3.5" fill="#ffffff" filter="url(#glow-packet)">
+              <circle r="3.5" fill="#ffffff">
                 <animateMotion dur="1.2s" begin="0.6s" repeatCount="indefinite" path="M 720 298 L 796 298" />
               </circle>
               {/* Decode streaming token output back up to Gateway */}
@@ -799,12 +792,12 @@ export const OverallArchitectureSvg: React.FC<OverallArchitectureSvgProps> = Rea
                 strokeOpacity="0.6"
                 className="svg-flow"
               />
-              <circle r="4" fill="#34d399" filter="url(#glow-packet)">
+              <circle r="4" fill="#34d399">
                 <animateMotion dur="2.1s" repeatCount="indefinite" path="M 956 242 C 956 208, 690 208, 690 198" />
               </circle>
             </>
           ) : (
-            <circle r="4.5" fill="#34d399" filter="url(#glow-packet)">
+            <circle r="4.5" fill="#34d399">
               <animateMotion dur="1.9s" repeatCount="indefinite" path="M 388 298 L 620 298" />
             </circle>
           )}
@@ -813,7 +806,7 @@ export const OverallArchitectureSvg: React.FC<OverallArchitectureSvgProps> = Rea
           {[320, 585, 860].map((px, i) => (
             <g key={px}>
               <line x1={px} y1={l2BottomY} x2={px} y2={l5Y} stroke="#818cf8" strokeWidth="1.2" strokeOpacity="0.22" className="svg-flow" />
-              <circle r="3.2" fill={i === 1 ? '#38bdf8' : '#818cf8'} filter="url(#glow-packet)">
+              <circle r="3.2" fill={i === 1 ? '#38bdf8' : '#818cf8'}>
                 <animateMotion dur={`${2.4 + i * 0.4}s`} begin={`${i * 0.5}s`} repeatCount="indefinite" path={`M ${px} ${l2BottomY} L ${px} ${l5Y}`} />
               </circle>
             </g>
@@ -821,7 +814,7 @@ export const OverallArchitectureSvg: React.FC<OverallArchitectureSvgProps> = Rea
           {hasKvOffload && (
             <g>
               <line x1={450} y1={l2BottomY} x2={450} y2={l5Y} stroke="#14b8a6" strokeWidth="1.6" strokeOpacity="0.45" strokeDasharray="5 4" className="svg-flow" />
-              <circle r="3.6" fill="#2dd4bf" filter="url(#glow-packet)">
+              <circle r="3.6" fill="#2dd4bf">
                 <animateMotion dur="1.8s" repeatCount="indefinite" path={`M 450 ${l2BottomY} L 450 ${l5Y}`} />
               </circle>
             </g>

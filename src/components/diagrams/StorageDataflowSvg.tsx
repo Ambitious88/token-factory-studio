@@ -67,13 +67,6 @@ export const StorageDataflowSvg: React.FC<StorageDataflowSvgProps> = React.memo(
         <marker id="st-arr-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0891b2" />
         </marker>
-        <filter id="st-glow" x="-80%" y="-80%" width="260%" height="260%">
-          <feGaussianBlur stdDeviation="2.5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
       </defs>
 
       <rect width={W} height={H} fill={c.bg} />
@@ -245,20 +238,20 @@ export const StorageDataflowSvg: React.FC<StorageDataflowSvgProps> = React.memo(
 
       {animateFlow && (
         <g pointerEvents="none">
-          <circle r="4.5" fill="#22d3ee" filter="url(#st-glow)">
+          <circle r="4.5" fill="#22d3ee">
             <animateMotion dur="1.8s" repeatCount="indefinite" path={`M ${tierXs[0] + tierWs[0]} ${tierYs[0] + 49} C 680 ${tierYs[0] + 49}, 680 222, 774 222`} />
           </circle>
-          <circle r="4" fill="#38bdf8" filter="url(#st-glow)">
+          <circle r="4" fill="#38bdf8">
             <animateMotion dur="2.1s" begin="0.6s" repeatCount="indefinite" path={`M ${tierXs[1] + tierWs[1]} ${tierYs[1] + 49} C 700 ${tierYs[1] + 49}, 700 222, 774 222`} />
           </circle>
-          <circle r="4.8" fill="#818cf8" filter="url(#st-glow)">
+          <circle r="4.8" fill="#818cf8">
             <animateMotion dur="1.5s" repeatCount="indefinite" path={`M ${tierXs[2] + tierWs[2]} ${tierYs[2] + 49} C 718 ${tierYs[2] + 49}, 718 384, 774 384`} />
           </circle>
-          <circle r="3.8" fill="#94a3b8" filter="url(#st-glow)">
+          <circle r="3.8" fill="#94a3b8">
             <animateMotion dur="2.7s" repeatCount="indefinite" path={`M 774 544 L ${tierXs[3] + tierWs[3]} ${tierYs[3] + 49}`} />
           </circle>
           {/* Vertical tier sync pulses */}
-          <circle r="3.6" fill="#22d3ee" filter="url(#st-glow)">
+          <circle r="3.6" fill="#22d3ee">
             <animateMotion dur="2.4s" repeatCount="indefinite" path={`M 106 ${tierYs[0] + tierH} L 106 ${tierYs[2]}`} />
           </circle>
         </g>

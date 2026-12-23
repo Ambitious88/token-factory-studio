@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   Activity,
@@ -53,6 +53,7 @@ import type {
   AiChatMessage,
   AiRecommendation,
   AiSettingsState,
+  AppUiMode,
   ExportFormat,
   ExportRecord,
   MainTab,
@@ -68,6 +69,7 @@ import { RackElevationSvg } from './components/diagrams/RackElevationSvg';
 import { StorageDataflowSvg } from './components/diagrams/StorageDataflowSvg';
 import { ServerExplodedSvg } from './components/diagrams/ServerExplodedSvg';
 import { NeuralBackground } from './components/NeuralBackground';
+import { WorkspaceLoader } from './components/WorkspaceLoader';
 import { AiSettingsModal } from './components/AiSettingsModal';
 import { UpdateToastBanner } from './components/UpdateToastBanner';
 import {
@@ -144,6 +146,29 @@ const TABS: {
   { id: 'tco', label: '经济测算', en: 'TCO', icon: Calculator },
   { id: 'compare', label: '方案对比', en: 'DIFF', icon: ArrowLeftRight },
 ];
+
+const MODE_LOADING_META: Record<AppUiMode, { title: string; subtitle: string }> = {
+  wizard: {
+    title: '正在加载极简向导…',
+    subtitle: '正在准备场景模板与 AI 智能顾问',
+  },
+  pro: {
+    title: '正在加载专业工作台…',
+    subtitle: '首次进入正在初始化参数侧边栏与 9 大架构视图',
+  },
+  workstation: {
+    title: '正在加载创作一体机配置器…',
+    subtitle: '首次进入正在初始化硬件规格库与 ComfyUI 耗时矩阵',
+  },
+  token_relay: {
+    title: '正在加载 Token 算账工作台…',
+    subtitle: '首次进入正在初始化多场景用量与 36 个月成本模型',
+  },
+  models: {
+    title: '正在加载全量模型百科…',
+    subtitle: '首次进入正在索引 98 款开源与闭源模型规格档案',
+  },
+};
 
 export function App() {
   const store = useAppStore();
@@ -244,42 +269,106 @@ export function App() {
   const [exportOpen, setExportOpen] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
 
-  const switchUiMode = (mode: typeof uiMode) => {
-    startTransition(() => {
-      setUiMode(mode);
-    });
-  };
+  // Track visited top-level modes for Keep-Alive (lazy-mounted after 1 painted loader frame, then hidden via CSS)
+  const [mountedModes, setMountedModes] = useState<Record<AppUiMode, boolean>>(() => ({
+    wizard: uiMode === 'wizard',
+    pro: uiMode === 'pro',
+    workstation: uiMode === 'workstation',
+    token_relay: uiMode === 'token_relay',
+    models: uiMode === 'models',
+  }));
 
-  const switchTab = (tab: MainTab) => {
-    startTransition(() => {
-      setActiveTab(tab);
-    });
-  };
+  // Track visited Pro tabs so first-time heavy tab opens paint a smooth loader before mounting
+  const [mountedProTabs, setMountedProTabs] = useState<Partial<Record<MainTab, boolean>>>({
+    constellation: true,
+  });
 
-  // Preload lazy route chunks during browser idle time so switching views is instant
-  useEffect(() => {
-    const preload = () => {
-      void loadModelCatalogView();
-      void loadTokenRelayEconomicsView();
-      void loadWorkstationConfiguratorView();
+  const preloadMode = useCallback((mode: AppUiMode) => {
+    if (mode === 'pro') {
       void loadParameterSidebar();
       void loadNeuralConstellationView();
-      void loadBomAndInfraView();
-      void loadTcoAnalysisView();
-      void loadServerExplodedView();
-      void loadComparisonView();
-    };
-    const w = window as unknown as {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(preload, { timeout: 1500 });
-      return () => w.cancelIdleCallback?.(id);
+    } else if (mode === 'workstation') {
+      void loadWorkstationConfiguratorView();
+    } else if (mode === 'token_relay') {
+      void loadTokenRelayEconomicsView();
+    } else if (mode === 'models') {
+      void loadModelCatalogView();
     }
-    const timer = window.setTimeout(preload, 800);
-    return () => window.clearTimeout(timer);
   }, []);
+
+  const preloadTab = useCallback((tab: MainTab) => {
+    if (tab === 'constellation') void loadNeuralConstellationView();
+    else if (tab === 'exploded') void loadServerExplodedView();
+    else if (tab === 'bom') void loadBomAndInfraView();
+    else if (tab === 'tco') void loadTcoAnalysisView();
+    else if (tab === 'compare') void loadComparisonView();
+  }, []);
+
+  // Defer first-time heavy workspace mount by 2 animation frames so the loading UI paints immediately on click
+  useEffect(() => {
+    if (mountedModes[uiMode]) return;
+    preloadMode(uiMode);
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setMountedModes((prev) => (prev[uiMode] ? prev : { ...prev, [uiMode]: true }));
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [uiMode, mountedModes, preloadMode]);
+
+  // Defer first-time Pro tab mount by 2 animation frames so tab pill + loading spinner render immediately
+  useEffect(() => {
+    if (uiMode !== 'pro' || !mountedModes.pro || mountedProTabs[activeTab]) return;
+    preloadTab(activeTab);
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setMountedProTabs((prev) => (prev[activeTab] ? prev : { ...prev, [activeTab]: true }));
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [uiMode, mountedModes.pro, activeTab, mountedProTabs, preloadTab]);
+
+  const switchUiMode = useCallback(
+    (mode: AppUiMode) => {
+      if (!mountedModes[mode]) {
+        preloadMode(mode);
+      }
+      setUiMode(mode);
+    },
+    [mountedModes, preloadMode, setUiMode]
+  );
+
+  const switchTab = useCallback(
+    (tab: MainTab) => {
+      if (!mountedProTabs[tab]) {
+        preloadTab(tab);
+      }
+      setActiveTab(tab);
+    },
+    [mountedProTabs, preloadTab]
+  );
+
+  const openExportModal = useCallback(() => setExportOpen(true), []);
+  const openPriceBookModal = useCallback(() => setPriceBookOpen(true), []);
+  const openCatalogModal = useCallback(() => setCatalogOpen(true), []);
+  const openModelsMode = useCallback(() => switchUiMode('models'), [switchUiMode]);
+  const openProMode = useCallback(() => switchUiMode('pro'), [switchUiMode]);
+  const openTokenRelayMode = useCallback(() => switchUiMode('token_relay'), [switchUiMode]);
+  const navigateToDesign = useCallback(
+    (mode: 'wizard' | 'pro') => {
+      switchUiMode(mode);
+      if (mode === 'wizard') setWizardStep(1);
+    },
+    [switchUiMode]
+  );
 
   // Mount print-only SVG report lazily only when printing (Ctrl+P or ExportModal PDF)
   useEffect(() => {
@@ -321,16 +410,24 @@ export function App() {
     saveAiSettings(next);
   };
 
-  const handleApplyAiRecommendation = (rec: AiRecommendation, target: 'summary' | 'step2') => {
-    const patch = recommendationToInputPatch(rec, catalog);
-    store.updateActiveInput(patch);
-    setAiRecommendation(rec);
-    if (uiMode === 'wizard') {
-      setWizardStep(target === 'summary' ? 4 : 2);
-    } else {
-      setAiDrawerOpen(false);
-    }
-  };
+  const stableAdditionalModels = useMemo(
+    () => activeInput.additionalModels ?? [],
+    [activeInput.additionalModels]
+  );
+
+  const handleApplyAiRecommendation = useCallback(
+    (rec: AiRecommendation, target: 'summary' | 'step2') => {
+      const patch = recommendationToInputPatch(rec, catalog);
+      store.updateActiveInput(patch);
+      setAiRecommendation(rec);
+      if (uiMode === 'wizard') {
+        setWizardStep(target === 'summary' ? 4 : 2);
+      } else {
+        setAiDrawerOpen(false);
+      }
+    },
+    [catalog, store.updateActiveInput, uiMode]
+  );
 
   const handleRecordExport = async (format: ExportFormat, fileName: string) => {
     const record = buildExportRecord(solution, format, fileName);
@@ -485,6 +582,8 @@ export function App() {
             <button
               type="button"
               id="btn-mode-pro"
+              onMouseEnter={() => preloadMode('pro')}
+              onFocus={() => preloadMode('pro')}
               onClick={() => switchUiMode('pro')}
               className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'pro'
@@ -499,6 +598,8 @@ export function App() {
             <button
               type="button"
               id="btn-mode-workstation"
+              onMouseEnter={() => preloadMode('workstation')}
+              onFocus={() => preloadMode('workstation')}
               onClick={() => switchUiMode('workstation')}
               className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'workstation'
@@ -513,6 +614,8 @@ export function App() {
             <button
               type="button"
               id="btn-mode-token-relay"
+              onMouseEnter={() => preloadMode('token_relay')}
+              onFocus={() => preloadMode('token_relay')}
               onClick={() => switchUiMode('token_relay')}
               className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'token_relay'
@@ -527,6 +630,8 @@ export function App() {
             <button
               type="button"
               id="btn-mode-models"
+              onMouseEnter={() => preloadMode('models')}
+              onFocus={() => preloadMode('models')}
               onClick={() => switchUiMode('models')}
               className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'models'
@@ -881,30 +986,53 @@ export function App() {
         </div>
       </header>
 
-      {/* Main Workspace: Wizard OR Workstation OR Token Relay Economics OR Pro Studio */}
-      {uiMode === 'models' ? (
+      {/* Immediate loading overlay on first-time mode open (paints before synchronous heavy React mount) */}
+      {!mountedModes[uiMode] && (
         <main className="no-print relative z-10 flex-1 min-h-0 overflow-hidden">
-          <Suspense fallback={<div className="h-full flex items-center justify-center text-xs text-slate-400">正在加载模型百科...</div>}>
+          <WorkspaceLoader
+            title={MODE_LOADING_META[uiMode].title}
+            subtitle={MODE_LOADING_META[uiMode].subtitle}
+          />
+        </main>
+      )}
+
+      {/* Main Workspaces: Lazy-mounted on first visit & kept alive (CSS hidden when inactive) for instant <2ms switching */}
+      {mountedModes.models && (
+        <main className={`no-print relative z-10 flex-1 min-h-0 overflow-hidden ${uiMode === 'models' ? '' : 'hidden'}`}>
+          <Suspense
+            fallback={
+              <WorkspaceLoader
+                title={MODE_LOADING_META.models.title}
+                subtitle={MODE_LOADING_META.models.subtitle}
+              />
+            }
+          >
             <ModelCatalogView
               models={catalog.models}
               servers={catalog.servers}
               primaryModelId={activeInput.modelId}
               primaryPrecision={activeInput.precision}
-              additionalModels={activeInput.additionalModels ?? []}
+              additionalModels={stableAdditionalModels}
               onUpdateSolution={store.updateActiveInput}
-              onNavigateToDesign={(mode) => {
-                setUiMode(mode);
-                if (mode === 'wizard') setWizardStep(1);
-              }}
-              onNavigateToTokenRelay={() => setUiMode('token_relay')}
-              onOpenCustomCatalogModal={() => setCatalogOpen(true)}
+              onNavigateToDesign={navigateToDesign}
+              onNavigateToTokenRelay={openTokenRelayMode}
+              onOpenCustomCatalogModal={openCatalogModal}
               onImportCatalogPatch={store.importCatalogPatch}
             />
           </Suspense>
         </main>
-      ) : uiMode === 'token_relay' ? (
-        <main className="no-print relative z-10 flex-1 min-h-0 overflow-hidden">
-          <Suspense fallback={<div className="h-full flex items-center justify-center text-xs text-slate-400">正在加载 Token 算账工作台...</div>}>
+      )}
+
+      {mountedModes.token_relay && (
+        <main className={`no-print relative z-10 flex-1 min-h-0 overflow-hidden ${uiMode === 'token_relay' ? '' : 'hidden'}`}>
+          <Suspense
+            fallback={
+              <WorkspaceLoader
+                title={MODE_LOADING_META.token_relay.title}
+                subtitle={MODE_LOADING_META.token_relay.subtitle}
+              />
+            }
+          >
             <TokenRelayEconomicsView
               config={store.tokenRelayConfig}
               onUpdate={store.updateTokenRelayConfig}
@@ -913,9 +1041,18 @@ export function App() {
             />
           </Suspense>
         </main>
-      ) : uiMode === 'workstation' ? (
-        <main className="no-print relative z-10 flex-1 min-h-0 overflow-hidden">
-          <Suspense fallback={<div className="h-full flex items-center justify-center text-xs text-slate-400">正在加载创作一体机配置器...</div>}>
+      )}
+
+      {mountedModes.workstation && (
+        <main className={`no-print relative z-10 flex-1 min-h-0 overflow-hidden ${uiMode === 'workstation' ? '' : 'hidden'}`}>
+          <Suspense
+            fallback={
+              <WorkspaceLoader
+                title={MODE_LOADING_META.workstation.title}
+                subtitle={MODE_LOADING_META.workstation.subtitle}
+              />
+            }
+          >
             <WorkstationConfiguratorView
               config={store.workstationConfig}
               onUpdate={store.updateWorkstationConfig}
@@ -923,8 +1060,10 @@ export function App() {
             />
           </Suspense>
         </main>
-      ) : uiMode === 'wizard' ? (
-        <main className="no-print relative z-10 flex-1 min-h-0 overflow-hidden">
+      )}
+
+      {mountedModes.wizard && (
+        <main className={`no-print relative z-10 flex-1 min-h-0 overflow-hidden ${uiMode === 'wizard' ? '' : 'hidden'}`}>
           <GuidedWizardView
             step={wizardStep}
             onStepChange={setWizardStep}
@@ -933,12 +1072,12 @@ export function App() {
             catalog={catalog}
             priceBook={store.priceBook}
             theme={theme}
-            animateFlow={store.animateFlow}
+            animateFlow={store.animateFlow && uiMode === 'wizard'}
             onUpdate={store.updateActiveInput}
-            onOpenExport={() => setExportOpen(true)}
-            onOpenPriceBook={() => setPriceBookOpen(true)}
-            onOpenModelCatalog={() => setUiMode('models')}
-            onEnterProMode={() => setUiMode('pro')}
+            onOpenExport={openExportModal}
+            onOpenPriceBook={openPriceBookModal}
+            onOpenModelCatalog={openModelsMode}
+            onEnterProMode={openProMode}
             aiSettings={aiSettings}
             aiMessages={aiMessages}
             onAiMessagesChange={setAiMessages}
@@ -946,16 +1085,25 @@ export function App() {
             onApplyAiRecommendation={handleApplyAiRecommendation}
           />
         </main>
-      ) : (
-      <Suspense fallback={<div className="flex-1 flex items-center justify-center text-xs text-slate-400">正在加载专业工作台...</div>}>
-      <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+      )}
+
+      {mountedModes.pro && (
+      <div className={`no-print flex-1 flex-col lg:flex-row min-h-0 overflow-hidden ${uiMode === 'pro' ? 'flex' : 'hidden'}`}>
+      <Suspense
+        fallback={
+          <WorkspaceLoader
+            title={MODE_LOADING_META.pro.title}
+            subtitle={MODE_LOADING_META.pro.subtitle}
+          />
+        }
+      >
         {!sidebarCollapsed && (
           <ParameterSidebar
             input={activeInput}
             solution={solution}
             catalog={catalog}
             onUpdate={store.updateActiveInput}
-            onOpenCatalog={() => setCatalogOpen(true)}
+            onOpenCatalog={openCatalogModal}
           />
         )}
 
@@ -973,6 +1121,7 @@ export function App() {
                     <button
                       key={t.id}
                       type="button"
+                      onMouseEnter={() => preloadTab(t.id)}
                       onClick={() => switchTab(t.id)}
                       className={`relative flex items-center gap-1 px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                         active
@@ -1069,17 +1218,33 @@ export function App() {
             )}
           </div>
 
-          {/* Active Stage Body */}
+          {/* Active Stage Body (isolated Suspense so sidebar & tab bar stay mounted while switching tabs) */}
           <div className="no-print flex-1 min-h-0 overflow-y-auto px-4 pb-4 pt-1">
+            {!mountedProTabs[activeTab] ? (
+              <WorkspaceLoader
+                compact
+                title={`正在加载${TABS.find((t) => t.id === activeTab)?.label ?? '视图'}…`}
+                subtitle="首次打开正在渲染架构图纸与数据面板"
+              />
+            ) : (
+            <Suspense
+              fallback={
+                <WorkspaceLoader
+                  compact
+                  title={`正在加载${TABS.find((t) => t.id === activeTab)?.label ?? '视图'}…`}
+                  subtitle="首次打开正在渲染架构图纸与数据面板"
+                />
+              }
+            >
             {activeTab === 'constellation' && (
               <NeuralConstellationView
                 solution={solution}
                 theme={theme}
-                animateFlow={store.animateFlow}
+                animateFlow={store.animateFlow && uiMode === 'pro'}
                 onToggleAnimateFlow={store.toggleAnimateFlow}
                 particlesEnabled={store.particlesEnabled}
                 onToggleParticles={store.toggleParticles}
-                onNavigateTab={(tab) => switchTab(tab)}
+                onNavigateTab={switchTab}
               />
             )}
             {activeTab === 'overall' && (
@@ -1095,7 +1260,7 @@ export function App() {
                   <OverallArchitectureSvg
                     solution={solution}
                     theme={theme}
-                    animateFlow={store.animateFlow}
+                    animateFlow={store.animateFlow && uiMode === 'pro'}
                     svgRef={svgRef}
                     onHover={onHover}
                   />
@@ -1143,7 +1308,7 @@ export function App() {
                   <NetworkTopologySvg
                     solution={solution}
                     theme={theme}
-                    animateFlow={store.animateFlow}
+                    animateFlow={store.animateFlow && uiMode === 'pro'}
                     visiblePlanes={visiblePlanes}
                     svgRef={svgRef}
                     onHover={onHover}
@@ -1203,7 +1368,7 @@ export function App() {
                   <RackElevationSvg
                     solution={solution}
                     theme={theme}
-                    animateFlow={store.animateFlow}
+                    animateFlow={store.animateFlow && uiMode === 'pro'}
                     racksToDisplay={pagedRacks}
                     representativeCounts={dedupeRacks ? repCounts : undefined}
                     svgRef={svgRef}
@@ -1226,7 +1391,7 @@ export function App() {
                   <StorageDataflowSvg
                     solution={solution}
                     theme={theme}
-                    animateFlow={store.animateFlow}
+                    animateFlow={store.animateFlow && uiMode === 'pro'}
                     svgRef={svgRef}
                     onHover={onHover}
                   />
@@ -1239,7 +1404,7 @@ export function App() {
                 solution={solution}
                 theme={theme}
                 onToggleTheme={toggleTheme}
-                animateFlow={store.animateFlow}
+                animateFlow={store.animateFlow && uiMode === 'pro'}
                 onToggleAnimateFlow={store.toggleAnimateFlow}
               />
             )}
@@ -1249,7 +1414,7 @@ export function App() {
                 solution={solution}
                 onUpdatePriceOverride={store.updatePriceOverride}
                 onResetAllPrices={store.resetAllPrices}
-                onOpenPriceBook={() => setPriceBookOpen(true)}
+                onOpenPriceBook={openPriceBookModal}
                 onRecordExport={handleRecordExport}
               />
             )}
@@ -1258,7 +1423,7 @@ export function App() {
               <TcoAnalysisView
                 solution={solution}
                 onUpdateInput={store.updateActiveInput}
-                onOpenPriceBook={() => setPriceBookOpen(true)}
+                onOpenPriceBook={openPriceBookModal}
               />
             )}
 
@@ -1270,10 +1435,12 @@ export function App() {
                 priceBook={store.priceBook}
               />
             )}
+            </Suspense>
+            )}
           </div>
         </main>
-      </div>
       </Suspense>
+      </div>
       )}
 
       {/* Offscreen Light-Theme SVG Container — mounted ONLY when ExportModal is open */}

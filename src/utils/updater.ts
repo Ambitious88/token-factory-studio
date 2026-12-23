@@ -1,7 +1,7 @@
 import type { ModelSpec, ServerSpec } from '../types';
 
 export const APP_VERSION: string =
-  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.3.2';
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.3.3';
 export const BUILD_DATE: string =
   typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : '2026-12-23';
 

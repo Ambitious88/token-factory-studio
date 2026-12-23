@@ -29,7 +29,7 @@ interface ModuleNode {
 const FONT = "'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif";
 const MONO = "'JetBrains Mono', ui-monospace, Menlo, monospace";
 
-export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = ({
+export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = React.memo(({
   solution,
   theme,
   animateFlow,
@@ -237,7 +237,7 @@ export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = (
           })}
         </g>
         {/* Warm incandescent center core */}
-        <circle cx={ox} cy={oy} r={radius * 0.44} fill={`url(#orb-core-${dark ? 'd' : 'l'})`} filter="url(#nc-glow)" />
+        <circle cx={ox} cy={oy} r={radius * 0.44} fill={`url(#orb-core-${dark ? 'd' : 'l'})`} />
         <circle cx={ox} cy={oy} r={radius * 0.16} fill="#fff7ed" opacity={dark ? 0.92 : 0.78} />
         {showText && (
           <g transform={`translate(${ox}, ${oy + radius * 1.18})`}>
@@ -257,7 +257,7 @@ export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = (
   const renderMiniCluster = (mx: number, my: number, col: string) => (
     <g pointerEvents="none" opacity={dark ? 0.85 : 0.55}>
       <ellipse cx={mx} cy={my} rx={28} ry={16} fill="none" stroke={col} strokeWidth="1" strokeDasharray="3 3" opacity="0.55" />
-      <circle cx={mx} cy={my} r={5} fill={col} opacity="0.85" filter="url(#nc-glow)" />
+      <circle cx={mx} cy={my} r={5} fill={col} opacity="0.85" />
       {[-18, -8, 6, 16].map((dx, i) => (
         <g key={i}>
           <path d={`M ${mx + dx * 0.6} ${my + 4} Q ${mx + dx} ${my + 16}, ${mx + dx * 0.8} ${my + 26}`} fill="none" stroke={col} strokeWidth="0.9" opacity="0.45" />
@@ -343,13 +343,6 @@ export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = (
           style={{ fontFamily: FONT }}
         >
           <defs>
-            <filter id="nc-glow" x="-80%" y="-80%" width="260%" height="260%">
-              <feGaussianBlur stdDeviation="4" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
             <radialGradient id="orb-aura-d" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="#ff9e2c" stopOpacity="0.38" />
               <stop offset="40%" stopColor="#ffd166" stopOpacity="0.14" />
@@ -397,7 +390,7 @@ export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = (
                     {animateFlow && (
                       <>
                         <path d={pathD} fill="none" stroke={col} strokeWidth={1.6} strokeOpacity={0.75} className="svg-flow" />
-                        <circle r="4.2" fill={col} filter="url(#nc-glow)">
+                        <circle r="4.2" fill={col}>
                           <animateMotion dur={`${2.3 + idx * 0.35}s`} repeatCount="indefinite" path={pathD} />
                         </circle>
                       </>
@@ -478,7 +471,7 @@ export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = (
                   <g key={`left-${m.id}`}>
                     <path d={d} fill="none" stroke={col} strokeWidth={active ? 2.4 : 1.1} strokeOpacity={active ? 0.9 : 0.25} />
                     {active && animateFlow && (
-                      <circle r="4" fill={col} filter="url(#nc-glow)">
+                      <circle r="4" fill={col}>
                         <animateMotion dur="1.6s" repeatCount="indefinite" path={d} />
                       </circle>
                     )}
@@ -544,7 +537,7 @@ export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = (
                   <g key={row.en}>
                     <path d={d} fill="none" stroke={col} strokeWidth="1.7" strokeOpacity={dark ? 0.52 : 0.42} />
                     {animateFlow && (
-                      <circle r="3.4" fill={dotCol} filter="url(#nc-glow)">
+                      <circle r="3.4" fill={dotCol}>
                         <animateMotion dur={`${1.9 + idx * 0.22}s`} begin={`${idx * 0.14}s`} repeatCount="indefinite" path={d} />
                       </circle>
                     )}
@@ -614,4 +607,4 @@ export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = (
       </div>
     </div>
   );
-};
+});

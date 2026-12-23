@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BUILTIN_MODELS, BUILTIN_SERVERS, BUILTIN_STORAGES, BUILTIN_SWITCHES } from '../data/catalog';
 import { BUILTIN_TEMPLATES, createInputFromTemplate } from '../data/templates';
 import { calculateSolution, type CatalogData } from '../engine/calculator';
@@ -195,7 +195,7 @@ export function useAppStore() {
   const resolveActiveId = (prev: PersistedState): string | undefined =>
     prev.projects.find((p) => p.id === prev.activeProjectId)?.id ?? prev.projects[0]?.id;
 
-  const updateActiveInput = (patch: Partial<SolutionInput>) => {
+  const updateActiveInput = useCallback((patch: Partial<SolutionInput>) => {
     setState((prev) => {
       const targetId = resolveActiveId(prev);
       return {
@@ -205,9 +205,9 @@ export function useAppStore() {
         ),
       };
     });
-  };
+  }, []);
 
-  const updatePriceOverride = (key: string, price: number | null) => {
+  const updatePriceOverride = useCallback((key: string, price: number | null) => {
     setState((prev) => {
       const targetId = resolveActiveId(prev);
       return {
@@ -224,9 +224,9 @@ export function useAppStore() {
         }),
       };
     });
-  };
+  }, []);
 
-  const resetAllPrices = () => {
+  const resetAllPrices = useCallback(() => {
     setState((prev) => {
       const targetId = resolveActiveId(prev);
       return {
@@ -237,9 +237,9 @@ export function useAppStore() {
         ),
       };
     });
-  };
+  }, []);
 
-  const updatePriceBookEntry = (key: string, price: number | null) => {
+  const updatePriceBookEntry = useCallback((key: string, price: number | null) => {
     setState((prev) => {
       const targetId = resolveActiveId(prev);
       const nextBook = { ...prev.priceBook };
@@ -261,9 +261,9 @@ export function useAppStore() {
         }),
       };
     });
-  };
+  }, []);
 
-  const mergePriceBook = (entries: Record<string, number>) => {
+  const mergePriceBook = useCallback((entries: Record<string, number>) => {
     setState((prev) => {
       const targetId = resolveActiveId(prev);
       return {
@@ -283,45 +283,48 @@ export function useAppStore() {
         }),
       };
     });
-  };
+  }, []);
 
-  const setActiveProject = (id: string) => {
-    setState((prev) => ({ ...prev, activeProjectId: id }));
-  };
+  const setActiveProject = useCallback((id: string) => {
+    setState((prev) => (prev.activeProjectId === id ? prev : { ...prev, activeProjectId: id }));
+  }, []);
 
-  const createFromTemplate = (tpl: SolutionTemplate) => {
+  const createFromTemplate = useCallback((tpl: SolutionTemplate) => {
     const proj = createInputFromTemplate(tpl);
     setState((prev) => ({
       ...prev,
       projects: [proj, ...prev.projects],
       activeProjectId: proj.id,
     }));
-  };
+  }, []);
 
-  const duplicateActiveProject = () => {
-    const copy: SolutionInput = {
-      ...structuredClone(activeInput),
-      id: `proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      name: `${activeInput.name} (副本)`,
-      updatedAt: new Date().toISOString(),
-    };
-    setState((prev) => ({
-      ...prev,
-      projects: [copy, ...prev.projects],
-      activeProjectId: copy.id,
-    }));
-  };
+  const duplicateActiveProject = useCallback(() => {
+    setState((prev) => {
+      const cur = prev.projects.find((p) => p.id === prev.activeProjectId) ?? prev.projects[0];
+      const copy: SolutionInput = {
+        ...structuredClone(cur),
+        id: `proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: `${cur.name} (副本)`,
+        updatedAt: new Date().toISOString(),
+      };
+      return {
+        ...prev,
+        projects: [copy, ...prev.projects],
+        activeProjectId: copy.id,
+      };
+    });
+  }, []);
 
-  const deleteProject = (id: string) => {
+  const deleteProject = useCallback((id: string) => {
     setState((prev) => {
       if (prev.projects.length <= 1) return prev;
       const next = prev.projects.filter((p) => p.id !== id);
       const nextActive = prev.activeProjectId === id ? next[0].id : prev.activeProjectId;
       return { ...prev, projects: next, activeProjectId: nextActive };
     });
-  };
+  }, []);
 
-  const importProjectJson = (jsonText: string): { ok: boolean; message: string } => {
+  const importProjectJson = useCallback((jsonText: string): { ok: boolean; message: string } => {
     try {
       const parsed = JSON.parse(jsonText) as Partial<SolutionInput>;
       if (!parsed.modelId || !parsed.serverId || !parsed.name) {
@@ -342,39 +345,39 @@ export function useAppStore() {
     } catch {
       return { ok: false, message: 'JSON 解析失败，请检查文件内容' };
     }
-  };
+  }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setState((prev) => ({ ...prev, theme: prev.theme === 'dark' ? 'light' : 'dark' }));
-  };
+  }, []);
 
-  const setUiMode = (uiMode: AppUiMode) => {
-    setState((prev) => ({ ...prev, uiMode }));
-  };
+  const setUiMode = useCallback((uiMode: AppUiMode) => {
+    setState((prev) => (prev.uiMode === uiMode ? prev : { ...prev, uiMode }));
+  }, []);
 
-  const toggleParticles = () => {
+  const toggleParticles = useCallback(() => {
     setState((prev) => ({ ...prev, particlesEnabled: !prev.particlesEnabled }));
-  };
+  }, []);
 
-  const toggleAnimateFlow = () => {
+  const toggleAnimateFlow = useCallback(() => {
     setState((prev) => ({ ...prev, animateFlow: !prev.animateFlow }));
-  };
+  }, []);
 
-  const updateWorkstationConfig = (patch: Partial<WorkstationConfig>) => {
+  const updateWorkstationConfig = useCallback((patch: Partial<WorkstationConfig>) => {
     setState((prev) => ({
       ...prev,
       workstationConfig: { ...prev.workstationConfig, ...patch },
     }));
-  };
+  }, []);
 
-  const updateTokenRelayConfig = (patch: Partial<TokenRelayConfig>) => {
+  const updateTokenRelayConfig = useCallback((patch: Partial<TokenRelayConfig>) => {
     setState((prev) => ({
       ...prev,
       tokenRelayConfig: { ...prev.tokenRelayConfig, ...patch },
     }));
-  };
+  }, []);
 
-  const saveCustomModel = (model: ModelSpec) => {
+  const saveCustomModel = useCallback((model: ModelSpec) => {
     const clean: ModelSpec = { ...model, isCustom: true };
     setState((prev) => {
       const exists = prev.customModels.some((m) => m.id === clean.id);
@@ -385,9 +388,9 @@ export function useAppStore() {
           : [...prev.customModels, clean],
       };
     });
-  };
+  }, []);
 
-  const deleteCustomModel = (id: string) => {
+  const deleteCustomModel = useCallback((id: string) => {
     setState((prev) => ({
       ...prev,
       customModels: prev.customModels.filter((m) => m.id !== id),
@@ -404,9 +407,9 @@ export function useAppStore() {
         };
       }),
     }));
-  };
+  }, []);
 
-  const saveCustomServer = (server: ServerSpec) => {
+  const saveCustomServer = useCallback((server: ServerSpec) => {
     const clean: ServerSpec = normalizeCustomServer({ ...server, isCustom: true });
     setState((prev) => {
       const exists = prev.customServers.some((s) => s.id === clean.id);
@@ -417,17 +420,17 @@ export function useAppStore() {
           : [...prev.customServers, clean],
       };
     });
-  };
+  }, []);
 
-  const deleteCustomServer = (id: string) => {
+  const deleteCustomServer = useCallback((id: string) => {
     setState((prev) => ({
       ...prev,
       customServers: prev.customServers.filter((s) => s.id !== id),
       projects: prev.projects.map((p) => (p.serverId === id ? { ...p, serverId: BUILTIN_SERVERS[0].id } : p)),
     }));
-  };
+  }, []);
 
-  const importCatalogPatch = (
+  const importCatalogPatch = useCallback((
     models: ModelSpec[],
     servers: ServerSpec[]
   ): { addedModels: number; updatedModels: number; addedServers: number; updatedServers: number } => {
@@ -491,7 +494,7 @@ export function useAppStore() {
     });
 
     return { addedModels, updatedModels, addedServers, updatedServers };
-  };
+  }, []);
 
   return {
     projects: state.projects,

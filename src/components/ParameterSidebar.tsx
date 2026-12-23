@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Cpu,
@@ -81,11 +81,27 @@ export const ParameterSidebar: React.FC<ParameterSidebarProps> = React.memo(({
     onUpdate(patch);
   };
 
-  const filteredModels = catalog.models.filter((m) => {
-    const mod = m.modality ?? 'llm';
-    if (modalityFilter === 'all') return true;
-    return mod === modalityFilter;
-  });
+  const modalityCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: catalog.models.length };
+    for (const m of catalog.models) {
+      const mod = m.modality ?? 'llm';
+      counts[mod] = (counts[mod] ?? 0) + 1;
+    }
+    return counts;
+  }, [catalog.models]);
+
+  const filteredModels = useMemo(() => {
+    if (modalityFilter === 'all') return catalog.models;
+    return catalog.models.filter((m) => (m.modality ?? 'llm') === modalityFilter);
+  }, [catalog.models, modalityFilter]);
+
+  const groupedServers = useMemo(() => ({
+    nvSxm: catalog.servers.filter((s) => s.ecosystem === 'NVIDIA' && s.formFactor === 'SXM/OAM'),
+    nvPciePro: catalog.servers.filter((s) => s.ecosystem === 'NVIDIA' && s.formFactor === 'PCIe' && !s.isConsumerGpu),
+    nvPcieConsumer: catalog.servers.filter((s) => s.ecosystem === 'NVIDIA' && s.formFactor === 'PCIe' && Boolean(s.isConsumerGpu)),
+    dmOam: catalog.servers.filter((s) => s.ecosystem === 'Domestic' && s.formFactor === 'SXM/OAM'),
+    dmPcie: catalog.servers.filter((s) => s.ecosystem === 'Domestic' && s.formFactor === 'PCIe'),
+  }), [catalog.servers]);
 
   const handleServerChange = (serverId: string) => {
     const srv = catalog.servers.find((s) => s.id === serverId);
@@ -184,17 +200,17 @@ export const ParameterSidebar: React.FC<ParameterSidebarProps> = React.memo(({
             {/* Modality Filter Pills */}
             <div className="flex items-center gap-1 flex-wrap">
               {[
-                { id: 'all' as const, lbl: '全部', count: catalog.models.length },
-                { id: 'llm' as const, lbl: 'LLM', count: catalog.models.filter((m) => (m.modality ?? 'llm') === 'llm').length },
-                { id: 'embedding' as const, lbl: '向量', count: catalog.models.filter((m) => m.modality === 'embedding').length },
-                { id: 'rerank' as const, lbl: '重排', count: catalog.models.filter((m) => m.modality === 'rerank').length },
-                { id: 'ocr' as const, lbl: 'OCR', count: catalog.models.filter((m) => m.modality === 'ocr').length },
-                { id: 'guard' as const, lbl: '护栏', count: catalog.models.filter((m) => m.modality === 'guard').length },
-                { id: 'video' as const, lbl: '视频', count: catalog.models.filter((m) => m.modality === 'video').length },
-                { id: 'image' as const, lbl: '图像', count: catalog.models.filter((m) => m.modality === 'image').length },
-                { id: 'audio' as const, lbl: 'TTS', count: catalog.models.filter((m) => m.modality === 'audio').length },
-                { id: 'asr' as const, lbl: 'ASR', count: catalog.models.filter((m) => m.modality === 'asr').length },
-                { id: 'omni' as const, lbl: '全模态', count: catalog.models.filter((m) => m.modality === 'omni').length },
+                { id: 'all' as const, lbl: '全部', count: modalityCounts.all ?? 0 },
+                { id: 'llm' as const, lbl: 'LLM', count: modalityCounts.llm ?? 0 },
+                { id: 'embedding' as const, lbl: '向量', count: modalityCounts.embedding ?? 0 },
+                { id: 'rerank' as const, lbl: '重排', count: modalityCounts.rerank ?? 0 },
+                { id: 'ocr' as const, lbl: 'OCR', count: modalityCounts.ocr ?? 0 },
+                { id: 'guard' as const, lbl: '护栏', count: modalityCounts.guard ?? 0 },
+                { id: 'video' as const, lbl: '视频', count: modalityCounts.video ?? 0 },
+                { id: 'image' as const, lbl: '图像', count: modalityCounts.image ?? 0 },
+                { id: 'audio' as const, lbl: 'TTS', count: modalityCounts.audio ?? 0 },
+                { id: 'asr' as const, lbl: 'ASR', count: modalityCounts.asr ?? 0 },
+                { id: 'omni' as const, lbl: '全模态', count: modalityCounts.omni ?? 0 },
               ].filter((p) => p.id === 'all' || p.count > 0).map((pill) => (
                 <button
                   key={pill.id}
@@ -866,27 +882,27 @@ export const ParameterSidebar: React.FC<ParameterSidebarProps> = React.memo(({
                 className="mt-1.5 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
               >
                 <optgroup label="NVIDIA SXM / HGX 旗舰">
-                  {catalog.servers.filter((s) => s.ecosystem === 'NVIDIA' && s.formFactor === 'SXM/OAM').map((s) => (
+                  {groupedServers.nvSxm.map((s) => (
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </optgroup>
                 <optgroup label="NVIDIA 企业级 PCIe (RTX PRO 6000 / NVL / L40S)">
-                  {catalog.servers.filter((s) => s.ecosystem === 'NVIDIA' && s.formFactor === 'PCIe' && !s.isConsumerGpu).map((s) => (
+                  {groupedServers.nvPciePro.map((s) => (
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </optgroup>
                 <optgroup label="NVIDIA 消费级 PCIe (RTX 5090 / 4090 / 4090 48G)">
-                  {catalog.servers.filter((s) => s.ecosystem === 'NVIDIA' && s.formFactor === 'PCIe' && Boolean(s.isConsumerGpu)).map((s) => (
+                  {groupedServers.nvPcieConsumer.map((s) => (
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </optgroup>
                 <optgroup label="国产信创 OAM / 超密">
-                  {catalog.servers.filter((s) => s.ecosystem === 'Domestic' && s.formFactor === 'SXM/OAM').map((s) => (
+                  {groupedServers.dmOam.map((s) => (
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </optgroup>
                 <optgroup label="国产信创 PCIe">
-                  {catalog.servers.filter((s) => s.ecosystem === 'Domestic' && s.formFactor === 'PCIe').map((s) => (
+                  {groupedServers.dmPcie.map((s) => (
                     <option key={s.id} value={s.id}>{s.name}</option>
                   ))}
                 </optgroup>

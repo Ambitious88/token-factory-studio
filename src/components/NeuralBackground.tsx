@@ -56,7 +56,7 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = React.memo(({ e
       ? ['rgba(255, 209, 102, ', 'rgba(125, 211, 252, ', 'rgba(196, 181, 253, ']
       : ['rgba(239, 68, 68, ', 'rgba(37, 99, 235, ', 'rgba(217, 119, 6, '];
 
-    const count = Math.min(44, Math.max(28, Math.floor((width * height) / 36000)));
+    const count = Math.min(28, Math.max(18, Math.floor((width * height) / 55000)));
     const particles: Particle[] = Array.from({ length: count }, (_, i) => ({
       x: Math.random() * width,
       y: Math.random() * height,
@@ -86,8 +86,8 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = React.memo(({ e
     window.addEventListener('mouseleave', handleLeave);
     window.addEventListener('resize', resize);
 
-    const maxDist = 148;
-    const frameInterval = 1000 / 24;
+    const maxDist = 135;
+    const frameInterval = 1000 / 16;
     let lastFrameTime = 0;
     let tick = 0;
 
@@ -201,6 +201,7 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = React.memo(({ e
       id="neural-particle-canvas"
       aria-hidden="true"
       className="no-print fixed inset-0 w-full h-full pointer-events-none z-[1]"
+      style={{ willChange: 'transform', contain: 'strict' }}
     />
   );
 });

@@ -50,6 +50,11 @@ const CPU_CATEGORIES: { id: WorkstationCpuCategory; label: string }[] = [
   { id: 'server_epyc', label: '服务器级 · 12通道高带宽' },
 ];
 
+const GROUPED_WORKSTATION_CPUS = CPU_CATEGORIES.map((cat) => ({
+  ...cat,
+  cpus: WORKSTATION_CPUS.filter((c) => c.category === cat.id),
+}));
+
 function formatLatency(sec: number): string {
   if (sec < 60) return `${sec.toFixed(1)} 秒`;
   const m = Math.floor(sec / 60);
@@ -162,9 +167,9 @@ export const WorkstationConfiguratorView: React.FC<WorkstationConfiguratorViewPr
                 onChange={(e) => onUpdate({ cpuId: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
               >
-                {CPU_CATEGORIES.map((cat) => (
+                {GROUPED_WORKSTATION_CPUS.map((cat) => (
                   <optgroup key={cat.id} label={cat.label}>
-                    {WORKSTATION_CPUS.filter((c) => c.category === cat.id).map((c) => (
+                    {cat.cpus.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name} · {c.generation} ({c.cores}核)
                       </option>
@@ -365,7 +370,7 @@ export const WorkstationConfiguratorView: React.FC<WorkstationConfiguratorViewPr
                       key={v.id}
                       type="button"
                       onClick={() => onUpdate({ h3VariantId: v.id as H3VariantId, steps: v.recommendedSteps })}
-                      className={`w-full rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                      className={`w-full rounded-xl border p-2.5 text-left transition-colors cursor-pointer ${
                         selected
                           ? 'border-rose-500 bg-rose-500/8 dark:border-amber-400 dark:bg-amber-400/10'
                           : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
@@ -699,7 +704,7 @@ export const WorkstationConfiguratorView: React.FC<WorkstationConfiguratorViewPr
                       onClick={() =>
                         onUpdate({ roiBenchmarkRes: cell.resolution, roiBenchmarkDurSec: cell.durationSec })
                       }
-                      className={`rounded-xl border p-3 text-left transition-all cursor-pointer space-y-1 ${
+                      className={`rounded-xl border p-3 text-left transition-colors cursor-pointer space-y-1 ${
                         isBench
                           ? 'border-blue-500 bg-blue-500/8 ring-1 ring-blue-500/40 dark:border-amber-400 dark:bg-amber-400/10 dark:ring-amber-400/40'
                           : 'border-slate-200 dark:border-white/10 bg-white/60 dark:bg-slate-900/40 hover:border-slate-400'
@@ -790,7 +795,7 @@ export const WorkstationConfiguratorView: React.FC<WorkstationConfiguratorViewPr
                         </div>
                         <div className="h-2.5 rounded-full bg-slate-200/70 dark:bg-white/10 overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all ${
+                            className={`h-full rounded-full transition-colors ${
                               p.vramStatus === 'oom'
                                 ? 'bg-rose-500'
                                 : p.vramStatus === 'block_swap'

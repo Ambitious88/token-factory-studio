@@ -116,13 +116,6 @@ export const ServerExplodedSvg: React.FC<ServerExplodedSvgProps> = React.memo(({
       style={{ fontFamily: FONT }}
     >
       <defs>
-        <filter id="exp-glow" x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation="3" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
         <radialGradient id="exp-orb" cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor={dark ? '#38bdf8' : '#3b82f6'} stopOpacity={dark ? '0.18' : '0.09'} />
           <stop offset="60%" stopColor={dark ? '#6366f1' : '#818cf8'} stopOpacity={dark ? '0.08' : '0.04'} />
@@ -551,14 +544,14 @@ export const ServerExplodedSvg: React.FC<ServerExplodedSvgProps> = React.memo(({
             strokeOpacity="0.45"
             className="svg-flow"
           />
-          <circle r="4.5" fill="#e2b96f" filter="url(#exp-glow)">
+          <circle r="4.5" fill="#e2b96f">
             <animateMotion
               dur="2.8s"
               repeatCount="indefinite"
               path={`M ${cx - 18} ${layerY(4)} L ${cx - 18} ${layerY(3)} L ${cx} ${layerY(2)} L ${cx + 22} ${layerY(1)} L ${cx + 115} ${layerY(2)}`}
             />
           </circle>
-          <circle r="4" fill="#38bdf8" filter="url(#exp-glow)">
+          <circle r="4" fill="#38bdf8">
             <animateMotion
               dur="2.8s"
               begin="1.4s"

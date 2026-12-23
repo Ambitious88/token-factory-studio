@@ -165,13 +165,6 @@ export const NetworkTopologySvg: React.FC<NetworkTopologySvgProps> = React.memo(
       style={{ fontFamily: FONT }}
     >
       <defs>
-        <filter id="net-glow" x="-80%" y="-80%" width="260%" height="260%">
-          <feGaussianBlur stdDeviation="2.4" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
         <marker id="net-arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
           <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill={c.emerald} />
         </marker>
@@ -815,11 +808,11 @@ export const NetworkTopologySvg: React.FC<NetworkTopologySvgProps> = React.memo(
             const pathLP = `M ${lx + 86} ${leafY + leafH} C ${lx + 86} ${leafY + leafH + 54}, ${px} ${podY - 54}, ${px} ${podY}`;
             return (
               <g key={`anim-c-${li}`}>
-                <circle r="4" fill="#38bdf8" filter="url(#net-glow)">
+                <circle r="4" fill="#38bdf8">
                   <animateMotion dur={`${1.6 + li * 0.25}s`} repeatCount="indefinite" path={pathLP} />
                 </circle>
                 {hasSpine && spineXs[li % spineXs.length] !== undefined && (
-                  <circle r="3.6" fill="#60a5fa" filter="url(#net-glow)">
+                  <circle r="3.6" fill="#60a5fa">
                     <animateMotion
                       dur={`${1.4 + li * 0.2}s`}
                       begin={`${li * 0.35}s`}
@@ -834,17 +827,17 @@ export const NetworkTopologySvg: React.FC<NetworkTopologySvgProps> = React.memo(
 
           {visiblePlanes.security && (
             <>
-              <circle r="4" fill="#fb7185" filter="url(#net-glow)">
+              <circle r="4" fill="#fb7185">
                 <animateMotion dur="1.4s" repeatCount="indefinite" path={`M ${fwX + fwW} ${fwY + fwH / 2} L ${gwX} ${gwY + gwH / 2}`} />
               </circle>
-              <circle r="4" fill="#34d399" filter="url(#net-glow)">
+              <circle r="4" fill="#34d399">
                 <animateMotion dur="1.3s" repeatCount="indefinite" path={`M ${gwX + gwW / 2} ${gwY + gwH} L ${bizX + bizW / 2} ${leafY}`} />
               </circle>
             </>
           )}
 
           {visiblePlanes.storage && network.storagePlane.enabled && (
-            <circle r="4" fill="#818cf8" filter="url(#net-glow)">
+            <circle r="4" fill="#818cf8">
               <animateMotion
                 dur="2.7s"
                 repeatCount="indefinite"
@@ -854,7 +847,7 @@ export const NetworkTopologySvg: React.FC<NetworkTopologySvgProps> = React.memo(
           )}
 
           {visiblePlanes.business && (
-            <circle r="3.8" fill="#6ee7b7" filter="url(#net-glow)">
+            <circle r="3.8" fill="#6ee7b7">
               <animateMotion
                 dur="2.6s"
                 repeatCount="indefinite"
@@ -864,7 +857,7 @@ export const NetworkTopologySvg: React.FC<NetworkTopologySvgProps> = React.memo(
           )}
 
           {visiblePlanes.oob && network.oobPlane.enabled && (
-            <circle r="3.2" fill="#94a3b8" filter="url(#net-glow)">
+            <circle r="3.2" fill="#94a3b8">
               <animateMotion
                 dur="3.1s"
                 repeatCount="indefinite"
