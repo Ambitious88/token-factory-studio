@@ -25,6 +25,7 @@ interface ExportModalProps {
   solution: CalculatedSolution;
   getExportSvgRefs: () => ExportSvgRefs;
   onRecordExport?: (format: ExportFormat, fileName: string) => Promise<void>;
+  onPreparePrint?: () => void;
   exportHistoryCount?: number;
   onOpenHistory?: () => void;
 }
@@ -35,6 +36,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   solution,
   getExportSvgRefs,
   onRecordExport,
+  onPreparePrint,
   exportHistoryCount = 0,
   onOpenHistory,
 }) => {
@@ -116,6 +118,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       color: 'bg-slate-700 hover:bg-slate-800',
       action: () => {
         record('pdf', `${solution.input.name}_打印PDF报告.pdf`);
+        onPreparePrint?.();
         onClose();
         setTimeout(() => window.print(), 200);
       },

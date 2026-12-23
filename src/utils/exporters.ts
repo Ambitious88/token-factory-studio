@@ -445,74 +445,94 @@ export async function exportToPptx(
     addFooter(slide, pageNo++);
   }
 
-  // Slide 7: BOM Table
-  const sBom = pptx.addSlide();
-  sBom.background = { color: 'FFFFFF' };
-  addHeader(
-    sBom,
-    tco.hasPricing ? '硬件与软件 BOM 清单与投资估算' : '硬件与软件 BOM 配置清单',
-    tco.hasPricing ? `CAPEX 合计：¥${tco.capexWan.toLocaleString()} 万元` : '纯技术配置清单（未填写报价）'
-  );
-  const tableRows: PptxGenJS.TableRow[] = tco.hasPricing
-    ? [
-        [
-          { text: '类别', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
-          { text: '设备 / 软件名称', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
-          { text: '参考规格', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
-          { text: '数量', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF', align: 'right' } },
-          { text: '单价(万)', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF', align: 'right' } },
-          { text: '小计(万)', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF', align: 'right' } },
-        ],
-        ...bom.slice(0, 12).map((b, i) => {
-          const fill = { color: i % 2 === 0 ? 'F8FAFC' : 'FFFFFF' };
-          return [
-            { text: b.categoryLabel, options: { fill } },
-            { text: b.name, options: { fill } },
-            { text: b.spec, options: { fill, fontSize: 9 } },
-            { text: `${b.quantity} ${b.unit}`, options: { fill, align: 'right' as const } },
-            { text: b.unitPriceWan !== null ? String(b.unitPriceWan) : '未填', options: { fill, align: 'right' as const } },
-            { text: b.subtotalWan !== null ? String(b.subtotalWan) : '未填', options: { fill, bold: true, align: 'right' as const } },
-          ];
-        }),
-        [
-          { text: '合计', options: { bold: true, fill: { color: 'EFF6FF' }, color: BLUE } },
-          { text: 'CAPEX 总投资估算', options: { bold: true, fill: { color: 'EFF6FF' }, color: BLUE } },
-          { text: '', options: { fill: { color: 'EFF6FF' } } },
-          { text: '', options: { fill: { color: 'EFF6FF' } } },
-          { text: '', options: { fill: { color: 'EFF6FF' } } },
-          { text: `¥${tco.capexWan.toLocaleString()} 万`, options: { bold: true, fill: { color: 'EFF6FF' }, color: BLUE, align: 'right' } },
-        ],
-      ]
-    : [
-        [
-          { text: '类别', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
-          { text: '设备 / 软件名称', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
-          { text: '参考规格', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
-          { text: '数量', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF', align: 'right' } },
-          { text: '备注', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
-        ],
-        ...bom.slice(0, 13).map((b, i) => {
-          const fill = { color: i % 2 === 0 ? 'F8FAFC' : 'FFFFFF' };
-          return [
-            { text: b.categoryLabel, options: { fill } },
-            { text: b.name, options: { fill } },
-            { text: b.spec, options: { fill, fontSize: 9 } },
-            { text: `${b.quantity} ${b.unit}`, options: { fill, align: 'right' as const } },
-            { text: b.remarks, options: { fill, fontSize: 8.5 } },
-          ];
-        }),
-      ];
-  sBom.addTable(tableRows, {
-    x: 0.45,
-    y: 1.05,
-    w: 12.43,
-    colW: tco.hasPricing ? [1.35, 3.2, 4.18, 1.1, 1.2, 1.4] : [1.4, 3.3, 4.13, 1.1, 2.5],
-    fontSize: 9.5,
-    fontFace: 'Microsoft YaHei',
-    border: { pt: 0.5, color: 'CBD5E1' },
-    rowH: 0.36,
+  // Slide 7+: BOM Table (auto-paginated so no BOM items are ever truncated)
+  const bomPageSize = tco.hasPricing ? 12 : 13;
+  const bomChunks: typeof bom[] = [];
+  for (let offset = 0; offset < bom.length; offset += bomPageSize) {
+    bomChunks.push(bom.slice(offset, offset + bomPageSize));
+  }
+  if (bomChunks.length === 0) {
+    bomChunks.push([]);
+  }
+  const totalBomPages = bomChunks.length;
+
+  bomChunks.forEach((chunk, chunkIdx) => {
+    const isLastBomPage = chunkIdx === totalBomPages - 1;
+    const pageSuffix = totalBomPages > 1 ? `（${chunkIdx + 1}/${totalBomPages}）` : '';
+    const sBom = pptx.addSlide();
+    sBom.background = { color: 'FFFFFF' };
+    addHeader(
+      sBom,
+      `${tco.hasPricing ? '硬件与软件 BOM 清单与投资估算' : '硬件与软件 BOM 配置清单'}${pageSuffix}`,
+      tco.hasPricing
+        ? `共 ${bom.length} 项物料 · CAPEX 合计：¥${tco.capexWan.toLocaleString()} 万元`
+        : `共 ${bom.length} 项物料 · 纯技术配置清单（未填写报价）`
+    );
+    const tableRows: PptxGenJS.TableRow[] = tco.hasPricing
+      ? [
+          [
+            { text: '类别', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
+            { text: '设备 / 软件名称', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
+            { text: '参考规格', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
+            { text: '数量', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF', align: 'right' } },
+            { text: '单价(万)', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF', align: 'right' } },
+            { text: '小计(万)', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF', align: 'right' } },
+          ],
+          ...chunk.map((b, i) => {
+            const fill = { color: i % 2 === 0 ? 'F8FAFC' : 'FFFFFF' };
+            return [
+              { text: b.categoryLabel, options: { fill } },
+              { text: b.name, options: { fill } },
+              { text: b.spec, options: { fill, fontSize: 9 } },
+              { text: `${b.quantity} ${b.unit}`, options: { fill, align: 'right' as const } },
+              { text: b.unitPriceWan !== null ? String(b.unitPriceWan) : '未填', options: { fill, align: 'right' as const } },
+              { text: b.subtotalWan !== null ? String(b.subtotalWan) : '未填', options: { fill, bold: true, align: 'right' as const } },
+            ];
+          }),
+          ...(isLastBomPage
+            ? [
+                [
+                  { text: '合计', options: { bold: true, fill: { color: 'EFF6FF' }, color: BLUE } },
+                  { text: 'CAPEX 总投资估算', options: { bold: true, fill: { color: 'EFF6FF' }, color: BLUE } },
+                  { text: '', options: { fill: { color: 'EFF6FF' } } },
+                  { text: '', options: { fill: { color: 'EFF6FF' } } },
+                  { text: '', options: { fill: { color: 'EFF6FF' } } },
+                  { text: `¥${tco.capexWan.toLocaleString()} 万`, options: { bold: true, fill: { color: 'EFF6FF' }, color: BLUE, align: 'right' as const } },
+                ],
+              ]
+            : []),
+        ]
+      : [
+          [
+            { text: '类别', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
+            { text: '设备 / 软件名称', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
+            { text: '参考规格', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
+            { text: '数量', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF', align: 'right' } },
+            { text: '备注', options: { bold: true, fill: { color: DARK }, color: 'FFFFFF' } },
+          ],
+          ...chunk.map((b, i) => {
+            const fill = { color: i % 2 === 0 ? 'F8FAFC' : 'FFFFFF' };
+            return [
+              { text: b.categoryLabel, options: { fill } },
+              { text: b.name, options: { fill } },
+              { text: b.spec, options: { fill, fontSize: 9 } },
+              { text: `${b.quantity} ${b.unit}`, options: { fill, align: 'right' as const } },
+              { text: b.remarks, options: { fill, fontSize: 8.5 } },
+            ];
+          }),
+        ];
+    sBom.addTable(tableRows, {
+      x: 0.45,
+      y: 1.05,
+      w: 12.43,
+      colW: tco.hasPricing ? [1.35, 3.2, 4.18, 1.1, 1.2, 1.4] : [1.4, 3.3, 4.13, 1.1, 2.5],
+      fontSize: 9.5,
+      fontFace: 'Microsoft YaHei',
+      border: { pt: 0.5, color: 'CBD5E1' },
+      rowH: 0.36,
+    });
+    addFooter(sBom, pageNo++);
   });
-  addFooter(sBom, pageNo++);
 
   // Slide 8: DC Infra, TCO & Diagnostics
   const sDiag = pptx.addSlide();

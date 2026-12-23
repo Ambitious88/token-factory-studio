@@ -308,6 +308,11 @@ html:not(.dark) .border-beam::before {
   }
 }
 
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 210px;
+}
+
 .print-only {
   display: none;
 }

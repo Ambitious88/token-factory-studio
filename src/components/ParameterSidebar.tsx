@@ -39,7 +39,7 @@ interface ParameterSidebarProps {
 
 type SideTab = 'model' | 'hardware' | 'network' | 'brand';
 
-export const ParameterSidebar: React.FC<ParameterSidebarProps> = ({
+export const ParameterSidebar: React.FC<ParameterSidebarProps> = React.memo(({
   input,
   solution,
   catalog,
@@ -232,10 +232,10 @@ export const ParameterSidebar: React.FC<ParameterSidebarProps> = ({
               >
                 {[
                   { label: 'DeepSeek V4.1 / V4 最新系列', filter: (m: typeof catalog.models[0]) => m.category === 'DeepSeek' },
-                  { label: 'Qwen4 / Qwen3.5 最新系列', filter: (m: typeof catalog.models[0]) => m.category === 'Qwen' },
+                  { label: 'Qwen4 / Qwen3.8 / Qwen3.5 系列', filter: (m: typeof catalog.models[0]) => m.category === 'Qwen' },
                   { label: '专用代码模型 (Code)', filter: (m: typeof catalog.models[0]) => m.category === 'Code' },
-                  { label: 'Kimi K3 / GLM-5.3 / MiniMax M3', filter: (m: typeof catalog.models[0]) => m.category === 'Kimi' || m.category === 'GLM' || m.category === 'MiniMax' },
-                  { label: 'Llama 4 / OpenAI OSS', filter: (m: typeof catalog.models[0]) => m.category === 'Llama' || m.category === 'Other' },
+                  { label: 'Kimi K3 / GLM-5.3 / MiniMax M3.1', filter: (m: typeof catalog.models[0]) => m.category === 'Kimi' || m.category === 'GLM' || m.category === 'MiniMax' },
+                  { label: '混元 Hy4 / MiMo / Mistral 4 / Llama 4 等开源主力', filter: (m: typeof catalog.models[0]) => m.category === 'Llama' || m.category === 'Other' },
                   { label: '向量嵌入 (Embedding)', filter: (m: typeof catalog.models[0]) => m.modality === 'embedding' },
                   { label: '精排重排 (Reranker)', filter: (m: typeof catalog.models[0]) => m.modality === 'rerank' },
                   { label: '文档解析 / OCR', filter: (m: typeof catalog.models[0]) => m.modality === 'ocr' },
@@ -1383,4 +1383,4 @@ export const ParameterSidebar: React.FC<ParameterSidebarProps> = ({
         )}
     </aside>
   );
-};
+});

@@ -14,7 +14,7 @@ interface StorageDataflowSvgProps {
 const FONT = "'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif";
 const MONO = "'JetBrains Mono', ui-monospace, Menlo, monospace";
 
-export const StorageDataflowSvg: React.FC<StorageDataflowSvgProps> = ({
+export const StorageDataflowSvg: React.FC<StorageDataflowSvgProps> = React.memo(({
   solution,
   theme,
   animateFlow = false,
@@ -292,4 +292,4 @@ export const StorageDataflowSvg: React.FC<StorageDataflowSvgProps> = ({
       </text>
     </svg>
   );
-};
+});

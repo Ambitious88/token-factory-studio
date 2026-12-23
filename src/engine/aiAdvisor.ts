@@ -31,8 +31,8 @@ export const BUILTIN_AI_PROVIDERS: AiProviderConfig[] = [
     protocol: 'openai_compatible',
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     apiKey: '',
-    model: 'qwen-max',
-    note: '支持通义千问全系列（OpenAI 兼容接口）',
+    model: 'qwen4-max',
+    note: '支持通义千问 Qwen4 / Qwen3.8 全系列（OpenAI 兼容接口）',
   },
   {
     id: 'zhipu',
@@ -41,8 +41,8 @@ export const BUILTIN_AI_PROVIDERS: AiProviderConfig[] = [
     protocol: 'openai_compatible',
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
     apiKey: '',
-    model: 'glm-4-plus',
-    note: '智谱开放平台 API',
+    model: 'glm-5.4',
+    note: '智谱开放平台 API（GLM-5.4 / GLM-5.3）',
   },
   {
     id: 'moonshot',
@@ -51,8 +51,8 @@ export const BUILTIN_AI_PROVIDERS: AiProviderConfig[] = [
     protocol: 'openai_compatible',
     baseUrl: 'https://api.moonshot.cn/v1',
     apiKey: '',
-    model: 'moonshot-v1-32k',
-    note: '长上下文分析能力强',
+    model: 'kimi-k3.1-pro',
+    note: '长上下文分析能力强（Kimi K3.1 Pro / K2.7）',
   },
   {
     id: 'minimax',
@@ -61,8 +61,8 @@ export const BUILTIN_AI_PROVIDERS: AiProviderConfig[] = [
     protocol: 'openai_compatible',
     baseUrl: 'https://api.minimax.chat/v1',
     apiKey: '',
-    model: 'MiniMax-Text-01',
-    note: 'MiniMax 官方 OpenAI 兼容接口',
+    model: 'MiniMax-M3.1-Flash',
+    note: 'MiniMax 官方 OpenAI 兼容接口（M3.1 Flash / M3）',
   },
   {
     id: 'volcengine',
@@ -71,7 +71,7 @@ export const BUILTIN_AI_PROVIDERS: AiProviderConfig[] = [
     protocol: 'openai_compatible',
     baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
     apiKey: '',
-    model: 'doubao-1-5-pro-32k-250115',
+    model: 'doubao-seed-2-1-pro',
     note: '可填 Endpoint ID（ep-xxx）或模型 ID',
   },
   {
@@ -81,8 +81,8 @@ export const BUILTIN_AI_PROVIDERS: AiProviderConfig[] = [
     protocol: 'openai_compatible',
     baseUrl: 'https://api.openai.com/v1',
     apiKey: '',
-    model: 'gpt-4o-mini',
-    note: '需可访问 OpenAI API 网络环境或中转 Base URL',
+    model: 'gpt-6.2-sol',
+    note: '支持 GPT-6.3 Astra / GPT-6.2 Sol（需可访问 OpenAI 或中转 Base URL）',
   },
   {
     id: 'anthropic',
@@ -91,8 +91,8 @@ export const BUILTIN_AI_PROVIDERS: AiProviderConfig[] = [
     protocol: 'anthropic',
     baseUrl: 'https://api.anthropic.com/v1',
     apiKey: '',
-    model: 'claude-3-7-sonnet-20250219',
-    note: '原生 x-api-key 协议，建议开启「本地代理防跨域」',
+    model: 'claude-sonnet-5-6',
+    note: '原生 x-api-key 协议（Claude 5.6 / Fable 5.2），建议开启「本地代理防跨域」',
   },
   {
     id: 'gemini',
@@ -101,8 +101,8 @@ export const BUILTIN_AI_PROVIDERS: AiProviderConfig[] = [
     protocol: 'openai_compatible',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     apiKey: '',
-    model: 'gemini-2.5-flash',
-    note: 'Google 官方 OpenAI 兼容接口',
+    model: 'gemini-helium',
+    note: 'Google 官方 OpenAI 兼容接口（Gemini Helium / Gemini 4 Neon）',
   },
   {
     id: 'openrouter',
@@ -208,10 +208,18 @@ export async function sendLlmRequest(
     throw new Error(`HTTP ${status}: ${text.slice(0, 260)}`);
   }
 
-  const data = JSON.parse(text) as {
+  let data: {
     choices?: { message?: { content?: string } }[];
     content?: { type?: string; text?: string }[];
   };
+  try {
+    data = JSON.parse(text) as {
+      choices?: { message?: { content?: string } }[];
+      content?: { type?: string; text?: string }[];
+    };
+  } catch {
+    throw new Error(`接口返回非 JSON 内容（HTTP ${status}）：${text.slice(0, 140)}`);
+  }
 
   if (provider.protocol === 'anthropic') {
     const reply = data.content?.find((c) => c.type === 'text')?.text;
@@ -251,6 +259,7 @@ export async function testProviderConnection(
 
 function buildAdvisorSystemPrompt(catalog: CatalogData): string {
   const modelLines = catalog.models
+    .filter((m) => !m.isClosedSource)
     .map((m) => `- ${m.id} | ${m.name.split('(')[0].trim()} | ${m.modality ?? 'llm'} | ${m.totalParamsB}B | 默认精度:${m.defaultPrecision}`)
     .join('\n');
   const serverLines = catalog.servers
@@ -303,18 +312,22 @@ export function sanitizeAiRecommendation(
   fallbackInput: SolutionInput,
   source: 'cloud' | 'local_heuristic'
 ): AiRecommendation {
-  const validModelIds = new Set(catalog.models.map((m) => m.id));
+  const deployableModels = catalog.models.filter((m) => !m.isClosedSource);
+  const validModelIds = new Set(deployableModels.map((m) => m.id));
   const validPrecisions = new Set<Precision>(['FP4', 'FP8', 'BF16', 'INT4']);
   const validScenarios = new Set<AiRecommendation['scenarioId']>(['llm', 'video', 'image', 'audio', 'mixed']);
   const validBoundaries = new Set<NetworkBoundaryMode>(['intranet_only', 'dmz_hybrid', 'air_gapped']);
   const validTiers = new Set<AiRecommendation['reliabilityTier']>(['economy', 'standard', 'flagship']);
   const validOrchs = new Set<ClusterOrchestratorId>(BUILTIN_ORCHESTRATORS.map((o) => o.id));
 
+  const fallbackModelId = validModelIds.has(fallbackInput.modelId)
+    ? fallbackInput.modelId
+    : deployableModels[0]?.id ?? catalog.models[0].id;
   const modelId =
     typeof raw.modelId === 'string' && validModelIds.has(raw.modelId)
       ? raw.modelId
-      : fallbackInput.modelId;
-  const chosenModel = catalog.models.find((m) => m.id === modelId) ?? catalog.models[0];
+      : fallbackModelId;
+  const chosenModel = deployableModels.find((m) => m.id === modelId) ?? deployableModels[0] ?? catalog.models[0];
 
   const server =
     catalog.servers.find((s) => s.id === raw.serverId) ??

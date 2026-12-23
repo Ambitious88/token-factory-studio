@@ -108,7 +108,7 @@ function getUnitPalette(cat: RackUnitCategory, dark: boolean): { fill: string; s
   }
 }
 
-export const RackElevationSvg: React.FC<RackElevationSvgProps> = ({
+export const RackElevationSvg: React.FC<RackElevationSvgProps> = React.memo(({
   solution,
   theme,
   animateFlow = false,
@@ -408,4 +408,4 @@ export const RackElevationSvg: React.FC<RackElevationSvgProps> = ({
       </text>
     </svg>
   );
-};
+});

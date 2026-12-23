@@ -173,7 +173,7 @@ export function rebalanceSharesEvenly(
   }));
 }
 
-export const ModelMultiPicker: React.FC<ModelMultiPickerProps> = ({
+export const ModelMultiPicker: React.FC<ModelMultiPickerProps> = React.memo(({
   models,
   primaryModelId,
   primaryPrecision,
@@ -570,7 +570,7 @@ export const ModelMultiPicker: React.FC<ModelMultiPickerProps> = ({
               key={m.id}
               type="button"
               onClick={() => handleToggleModel(m)}
-              className={`group text-left rounded-xl border p-2.5 transition cursor-pointer flex flex-col justify-between gap-1.5 ${
+              className={`cv-auto group text-left rounded-xl border p-2.5 transition cursor-pointer flex flex-col justify-between gap-1.5 ${
                 isPrimary
                   ? 'bg-amber-500/10 border-amber-500/60 ring-1 ring-amber-500/40'
                   : isSelected
@@ -635,4 +635,4 @@ export const ModelMultiPicker: React.FC<ModelMultiPickerProps> = ({
       </div>
     </div>
   );
-};
+});

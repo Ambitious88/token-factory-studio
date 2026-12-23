@@ -15,10 +15,15 @@ contextBridge.exposeInMainWorld('__TOKEN_FACTORY_DESKTOP__', {
 
 contextBridge.exposeInMainWorld('tokenFactoryDesktop', {
   platform: process.platform,
+  arch: process.arch,
   installUpdate: (remote) => {
     const isMac = process.platform === 'darwin';
+    const macUrl =
+      process.arch === 'x64'
+        ? (remote && (remote.macX64DmgUrl || remote.macDmgUrl || remote.macArm64DmgUrl))
+        : (remote && (remote.macArm64DmgUrl || remote.macDmgUrl || remote.macX64DmgUrl));
     const targetUrl =
-      (isMac ? remote && remote.macDmgUrl : remote && remote.windowsExeUrl) ||
+      (isMac ? macUrl : remote && remote.windowsExeUrl) ||
       (remote && remote.webUrl) ||
       '';
     if (targetUrl) {

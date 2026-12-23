@@ -40,7 +40,7 @@ interface TokenRelayEconomicsViewProps {
   aiSettings: AiSettingsState;
 }
 
-export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = ({
+export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = React.memo(({
   config,
   onUpdate,
   proCapexWan,
@@ -941,4 +941,4 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = (
       </div>
     </div>
   );
-};
+});

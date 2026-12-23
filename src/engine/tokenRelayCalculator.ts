@@ -217,7 +217,8 @@ export function calculateTokenRelayEconomics(config: TokenRelayConfig): TokenRel
   const activeSecondsPerMonth = 22 * 10 * 3600;
   const avgTokensPerSec = Math.round((totalMonthlyTokensM * 1e6) / activeSecondsPerMonth);
   const peakTokensPerSec = Math.round(avgTokensPerSec * config.peakToAvgRatio);
-  const estPeakConcurrency = Math.max(1, Math.round(peakTokensPerSec / 35));
+  const estPeakConcurrency =
+    totalMonthlyTokensM <= 0 ? 0 : Math.max(1, Math.round(peakTokensPerSec / 35));
 
   // Client spending (RMB / month)
   const officialNoCacheMonthlyRmb =

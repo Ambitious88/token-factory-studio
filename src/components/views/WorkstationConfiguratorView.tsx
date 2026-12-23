@@ -76,7 +76,7 @@ function statusBadge(status: MatrixVramStatus) {
   };
 }
 
-export const WorkstationConfiguratorView: React.FC<WorkstationConfiguratorViewProps> = ({
+export const WorkstationConfiguratorView: React.FC<WorkstationConfiguratorViewProps> = React.memo(({
   config,
   onUpdate,
   aiSettings,
@@ -943,4 +943,4 @@ export const WorkstationConfiguratorView: React.FC<WorkstationConfiguratorViewPr
       </div>
     </div>
   );
-};
+});

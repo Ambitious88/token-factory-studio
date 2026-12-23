@@ -51,4 +51,16 @@ describe('Token Relay Economics & Local vs Cloud Decision Engine', () => {
     });
     expect(burstySmall.verdict).toBe('relay');
   });
+
+  it('reports zero peak concurrency when all usage scenes are disabled', () => {
+    const idle = calculateTokenRelayEconomics({
+      ...DEFAULT_TOKEN_RELAY_CONFIG,
+      enableChatScene: false,
+      enableAgentScene: false,
+      enableDocScene: false,
+      enableDirectScene: false,
+    });
+    expect(idle.totalMonthlyTokensM).toBe(0);
+    expect(idle.estPeakConcurrency).toBe(0);
+  });
 });

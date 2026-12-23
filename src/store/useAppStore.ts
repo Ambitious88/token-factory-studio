@@ -45,6 +45,7 @@ function getHashUiMode(): AppUiMode | null {
   const h = window.location.hash;
   if (h === '#workstation') return 'workstation';
   if (h === '#token-relay') return 'token_relay';
+  if (h === '#models') return 'models';
   if (h === '#pro') return 'pro';
   if (h.startsWith('#wizard/')) return 'wizard';
   return null;
@@ -80,7 +81,10 @@ function loadInitialState(): PersistedState {
           theme: parsed.theme === 'light' ? 'light' : 'dark',
           uiMode:
             hashMode ??
-            (parsed.uiMode === 'pro' || parsed.uiMode === 'workstation' || parsed.uiMode === 'token_relay'
+            (parsed.uiMode === 'pro' ||
+            parsed.uiMode === 'workstation' ||
+            parsed.uiMode === 'token_relay' ||
+            parsed.uiMode === 'models'
               ? parsed.uiMode
               : 'wizard'),
           particlesEnabled: parsed.particlesEnabled ?? true,
@@ -103,7 +107,7 @@ function loadInitialState(): PersistedState {
       workstationConfig: { ...DEFAULT_WORKSTATION_CONFIG },
       tokenRelayConfig: { ...DEFAULT_TOKEN_RELAY_CONFIG },
       theme: legacy?.theme === 'light' ? 'light' : 'dark',
-      uiMode: 'wizard',
+      uiMode: hashMode ?? 'wizard',
       particlesEnabled: legacy?.particlesEnabled ?? true,
       animateFlow: legacy?.animateFlow ?? true,
     };
@@ -120,7 +124,7 @@ function loadInitialState(): PersistedState {
     workstationConfig: { ...DEFAULT_WORKSTATION_CONFIG },
     tokenRelayConfig: { ...DEFAULT_TOKEN_RELAY_CONFIG },
     theme: 'dark', // Neural Obsidian default aesthetic
-    uiMode: 'wizard',
+    uiMode: hashMode ?? 'wizard',
     particlesEnabled: !(
       typeof window !== 'undefined' &&
       (Boolean((window as unknown as { __TOKEN_FACTORY_DESKTOP__?: unknown }).__TOKEN_FACTORY_DESKTOP__) ||
@@ -188,43 +192,56 @@ export function useAppStore() {
     [activeInput, catalog, state.priceBook]
   );
 
+  const resolveActiveId = (prev: PersistedState): string | undefined =>
+    prev.projects.find((p) => p.id === prev.activeProjectId)?.id ?? prev.projects[0]?.id;
+
   const updateActiveInput = (patch: Partial<SolutionInput>) => {
-    setState((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) =>
-        p.id === activeInput.id ? { ...p, ...patch, updatedAt: new Date().toISOString() } : p
-      ),
-    }));
+    setState((prev) => {
+      const targetId = resolveActiveId(prev);
+      return {
+        ...prev,
+        projects: prev.projects.map((p) =>
+          p.id === targetId ? { ...p, ...patch, updatedAt: new Date().toISOString() } : p
+        ),
+      };
+    });
   };
 
   const updatePriceOverride = (key: string, price: number | null) => {
-    setState((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) => {
-        if (p.id !== activeInput.id) return p;
-        const nextOverrides = { ...p.priceOverrides };
-        if (price === null) {
-          delete nextOverrides[key];
-        } else {
-          nextOverrides[key] = price;
-        }
-        return { ...p, priceOverrides: nextOverrides, updatedAt: new Date().toISOString() };
-      }),
-    }));
+    setState((prev) => {
+      const targetId = resolveActiveId(prev);
+      return {
+        ...prev,
+        projects: prev.projects.map((p) => {
+          if (p.id !== targetId) return p;
+          const nextOverrides = { ...p.priceOverrides };
+          if (price === null) {
+            delete nextOverrides[key];
+          } else {
+            nextOverrides[key] = price;
+          }
+          return { ...p, priceOverrides: nextOverrides, updatedAt: new Date().toISOString() };
+        }),
+      };
+    });
   };
 
   const resetAllPrices = () => {
-    setState((prev) => ({
-      ...prev,
-      priceBook: {},
-      projects: prev.projects.map((p) =>
-        p.id === activeInput.id ? { ...p, priceOverrides: {}, updatedAt: new Date().toISOString() } : p
-      ),
-    }));
+    setState((prev) => {
+      const targetId = resolveActiveId(prev);
+      return {
+        ...prev,
+        priceBook: {},
+        projects: prev.projects.map((p) =>
+          p.id === targetId ? { ...p, priceOverrides: {}, updatedAt: new Date().toISOString() } : p
+        ),
+      };
+    });
   };
 
   const updatePriceBookEntry = (key: string, price: number | null) => {
     setState((prev) => {
+      const targetId = resolveActiveId(prev);
       const nextBook = { ...prev.priceBook };
       if (price === null) {
         delete nextBook[key];
@@ -236,7 +253,7 @@ export function useAppStore() {
         priceBook: nextBook,
         // Keep active project override in sync when clearing or editing from modal
         projects: prev.projects.map((p) => {
-          if (p.id !== activeInput.id) return p;
+          if (p.id !== targetId) return p;
           if (!Object.prototype.hasOwnProperty.call(p.priceOverrides, key)) return p;
           const nextOverrides = { ...p.priceOverrides };
           delete nextOverrides[key];
@@ -247,22 +264,25 @@ export function useAppStore() {
   };
 
   const mergePriceBook = (entries: Record<string, number>) => {
-    setState((prev) => ({
-      ...prev,
-      priceBook: { ...prev.priceBook, ...entries },
-      projects: prev.projects.map((p) => {
-        if (p.id !== activeInput.id) return p;
-        const nextOverrides = { ...p.priceOverrides };
-        let changed = false;
-        for (const k of Object.keys(entries)) {
-          if (Object.prototype.hasOwnProperty.call(nextOverrides, k)) {
-            delete nextOverrides[k];
-            changed = true;
+    setState((prev) => {
+      const targetId = resolveActiveId(prev);
+      return {
+        ...prev,
+        priceBook: { ...prev.priceBook, ...entries },
+        projects: prev.projects.map((p) => {
+          if (p.id !== targetId) return p;
+          const nextOverrides = { ...p.priceOverrides };
+          let changed = false;
+          for (const k of Object.keys(entries)) {
+            if (Object.prototype.hasOwnProperty.call(nextOverrides, k)) {
+              delete nextOverrides[k];
+              changed = true;
+            }
           }
-        }
-        return changed ? { ...p, priceOverrides: nextOverrides, updatedAt: new Date().toISOString() } : p;
-      }),
-    }));
+          return changed ? { ...p, priceOverrides: nextOverrides, updatedAt: new Date().toISOString() } : p;
+        }),
+      };
+    });
   };
 
   const setActiveProject = (id: string) => {
@@ -371,7 +391,18 @@ export function useAppStore() {
     setState((prev) => ({
       ...prev,
       customModels: prev.customModels.filter((m) => m.id !== id),
-      projects: prev.projects.map((p) => (p.modelId === id ? { ...p, modelId: BUILTIN_MODELS[0].id } : p)),
+      projects: prev.projects.map((p) => {
+        const nextPrimary = p.modelId === id ? BUILTIN_MODELS[0].id : p.modelId;
+        const nextAdditional = p.additionalModels?.filter((m) => m.modelId !== id);
+        if (nextPrimary === p.modelId && nextAdditional?.length === p.additionalModels?.length) {
+          return p;
+        }
+        return {
+          ...p,
+          modelId: nextPrimary,
+          ...(p.additionalModels ? { additionalModels: nextAdditional } : {}),
+        };
+      }),
     }));
   };
 
@@ -400,10 +431,34 @@ export function useAppStore() {
     models: ModelSpec[],
     servers: ServerSpec[]
   ): { addedModels: number; updatedModels: number; addedServers: number; updatedServers: number } => {
+    const existingModelIds = new Set(latestStateRef.current.customModels.map((m) => m.id));
+    const existingServerIds = new Set(latestStateRef.current.customServers.map((s) => s.id));
+    const seenModelIds = new Set<string>();
+    const seenServerIds = new Set<string>();
+
     let addedModels = 0;
     let updatedModels = 0;
+    for (const m of models) {
+      if (seenModelIds.has(m.id)) continue;
+      seenModelIds.add(m.id);
+      if (existingModelIds.has(m.id)) {
+        updatedModels += 1;
+      } else {
+        addedModels += 1;
+      }
+    }
+
     let addedServers = 0;
     let updatedServers = 0;
+    for (const s of servers) {
+      if (seenServerIds.has(s.id)) continue;
+      seenServerIds.add(s.id);
+      if (existingServerIds.has(s.id)) {
+        updatedServers += 1;
+      } else {
+        addedServers += 1;
+      }
+    }
 
     setState((prev) => {
       const nextModels = [...prev.customModels];
@@ -412,10 +467,8 @@ export function useAppStore() {
         const idx = nextModels.findIndex((item) => item.id === clean.id);
         if (idx >= 0) {
           nextModels[idx] = clean;
-          updatedModels += 1;
         } else {
           nextModels.push(clean);
-          addedModels += 1;
         }
       }
 
@@ -425,10 +478,8 @@ export function useAppStore() {
         const idx = nextServers.findIndex((item) => item.id === clean.id);
         if (idx >= 0) {
           nextServers[idx] = clean;
-          updatedServers += 1;
         } else {
           nextServers.push(clean);
-          addedServers += 1;
         }
       }
 

@@ -1,4 +1,5 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   Activity,
   ArrowLeftRight,
@@ -57,7 +58,7 @@ import type {
   MainTab,
   SolutionInput,
 } from './types';
-import { DiagramViewport, type HoverInfo } from './components/diagrams/DiagramViewport';
+import { DiagramViewport } from './components/diagrams/DiagramViewport';
 import { OverallArchitectureSvg } from './components/diagrams/OverallArchitectureSvg';
 import {
   NetworkTopologySvg,
@@ -83,34 +84,34 @@ import { AiAdvisorPanel } from './components/wizard/AiAdvisorPanel';
 import { GuidedWizardView, type WizardStep } from './components/wizard/GuidedWizardView';
 import type { ExportSvgRefs } from './utils/exporters';
 
-const ParameterSidebar = lazy(() =>
-  import('./components/ParameterSidebar').then((m) => ({ default: m.ParameterSidebar }))
-);
-const NeuralConstellationView = lazy(() =>
-  import('./components/views/NeuralConstellationView').then((m) => ({ default: m.NeuralConstellationView }))
-);
-const ServerExplodedView = lazy(() =>
-  import('./components/views/ServerExplodedView').then((m) => ({ default: m.ServerExplodedView }))
-);
-const BomAndInfraView = lazy(() =>
-  import('./components/views/BomAndInfraView').then((m) => ({ default: m.BomAndInfraView }))
-);
-const TcoAnalysisView = lazy(() =>
-  import('./components/views/TcoAnalysisView').then((m) => ({ default: m.TcoAnalysisView }))
-);
-const ComparisonView = lazy(() =>
-  import('./components/views/ComparisonView').then((m) => ({ default: m.ComparisonView }))
-);
+const loadParameterSidebar = () =>
+  import('./components/ParameterSidebar').then((m) => ({ default: m.ParameterSidebar }));
+const loadNeuralConstellationView = () =>
+  import('./components/views/NeuralConstellationView').then((m) => ({ default: m.NeuralConstellationView }));
+const loadServerExplodedView = () =>
+  import('./components/views/ServerExplodedView').then((m) => ({ default: m.ServerExplodedView }));
+const loadBomAndInfraView = () =>
+  import('./components/views/BomAndInfraView').then((m) => ({ default: m.BomAndInfraView }));
+const loadTcoAnalysisView = () =>
+  import('./components/views/TcoAnalysisView').then((m) => ({ default: m.TcoAnalysisView }));
+const loadComparisonView = () =>
+  import('./components/views/ComparisonView').then((m) => ({ default: m.ComparisonView }));
+const loadWorkstationConfiguratorView = () =>
+  import('./components/views/WorkstationConfiguratorView').then((m) => ({ default: m.WorkstationConfiguratorView }));
+const loadTokenRelayEconomicsView = () =>
+  import('./components/views/TokenRelayEconomicsView').then((m) => ({ default: m.TokenRelayEconomicsView }));
+const loadModelCatalogView = () =>
+  import('./components/views/ModelCatalogView').then((m) => ({ default: m.ModelCatalogView }));
 
-const WorkstationConfiguratorView = lazy(() =>
-  import('./components/views/WorkstationConfiguratorView').then((m) => ({ default: m.WorkstationConfiguratorView }))
-);
-const TokenRelayEconomicsView = lazy(() =>
-  import('./components/views/TokenRelayEconomicsView').then((m) => ({ default: m.TokenRelayEconomicsView }))
-);
-const ModelCatalogView = lazy(() =>
-  import('./components/views/ModelCatalogView').then((m) => ({ default: m.ModelCatalogView }))
-);
+const ParameterSidebar = lazy(loadParameterSidebar);
+const NeuralConstellationView = lazy(loadNeuralConstellationView);
+const ServerExplodedView = lazy(loadServerExplodedView);
+const BomAndInfraView = lazy(loadBomAndInfraView);
+const TcoAnalysisView = lazy(loadTcoAnalysisView);
+const ComparisonView = lazy(loadComparisonView);
+const WorkstationConfiguratorView = lazy(loadWorkstationConfiguratorView);
+const TokenRelayEconomicsView = lazy(loadTokenRelayEconomicsView);
+const ModelCatalogView = lazy(loadModelCatalogView);
 const CatalogModal = lazy(() =>
   import('./components/CatalogModal').then((m) => ({ default: m.CatalogModal }))
 );
@@ -239,9 +240,62 @@ export function App() {
       window.history.pushState(null, '', desired);
     }
   }, [uiMode, wizardStep]);
-  const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
+
+  const switchUiMode = (mode: typeof uiMode) => {
+    startTransition(() => {
+      setUiMode(mode);
+    });
+  };
+
+  const switchTab = (tab: MainTab) => {
+    startTransition(() => {
+      setActiveTab(tab);
+    });
+  };
+
+  // Preload lazy route chunks during browser idle time so switching views is instant
+  useEffect(() => {
+    const preload = () => {
+      void loadModelCatalogView();
+      void loadTokenRelayEconomicsView();
+      void loadWorkstationConfiguratorView();
+      void loadParameterSidebar();
+      void loadNeuralConstellationView();
+      void loadBomAndInfraView();
+      void loadTcoAnalysisView();
+      void loadServerExplodedView();
+      void loadComparisonView();
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(preload, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(preload, 800);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Mount print-only SVG report lazily only when printing (Ctrl+P or ExportModal PDF)
+  useEffect(() => {
+    const handleBeforePrint = () => {
+      flushSync(() => setIsPrinting(true));
+    };
+    const handleAfterPrint = () => {
+      setIsPrinting(false);
+    };
+    window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => {
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, []);
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [exportHistoryOpen, setExportHistoryOpen] = useState(false);
@@ -370,6 +424,10 @@ export function App() {
 
   const errCount = solution.diagnostics.filter((d) => d.level === 'error').length;
   const warnCount = solution.diagnostics.filter((d) => d.level === 'warn').length;
+  const hasAvailableUpdate =
+    updateResult?.status === 'update_available' &&
+    Boolean(updateResult.remote) &&
+    (isPreviewUpdate || skippedVersion !== updateResult.remote?.version);
 
   return (
     <div className="relative h-screen flex flex-col bg-transparent text-slate-900 dark:text-slate-100 overflow-hidden">
@@ -413,7 +471,7 @@ export function App() {
             <button
               type="button"
               id="btn-mode-wizard"
-              onClick={() => setUiMode('wizard')}
+              onClick={() => switchUiMode('wizard')}
               className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'wizard'
                   ? 'neu-pill-active text-slate-900 dark:text-amber-300'
@@ -427,7 +485,7 @@ export function App() {
             <button
               type="button"
               id="btn-mode-pro"
-              onClick={() => setUiMode('pro')}
+              onClick={() => switchUiMode('pro')}
               className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'pro'
                   ? 'neu-pill-active text-slate-900 dark:text-amber-300'
@@ -441,7 +499,7 @@ export function App() {
             <button
               type="button"
               id="btn-mode-workstation"
-              onClick={() => setUiMode('workstation')}
+              onClick={() => switchUiMode('workstation')}
               className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'workstation'
                   ? 'neu-pill-active text-slate-900 dark:text-amber-300'
@@ -455,7 +513,7 @@ export function App() {
             <button
               type="button"
               id="btn-mode-token-relay"
-              onClick={() => setUiMode('token_relay')}
+              onClick={() => switchUiMode('token_relay')}
               className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'token_relay'
                   ? 'neu-pill-active text-slate-900 dark:text-amber-300'
@@ -469,7 +527,7 @@ export function App() {
             <button
               type="button"
               id="btn-mode-models"
-              onClick={() => setUiMode('models')}
+              onClick={() => switchUiMode('models')}
               className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                 uiMode === 'models'
                   ? 'neu-pill-active text-slate-900 dark:text-amber-300'
@@ -626,24 +684,18 @@ export function App() {
             )}
           </button>
 
-          <button
-            type="button"
-            id="btn-open-updater"
-            onClick={() => setUpdateModalOpen(true)}
-            className={`relative items-center gap-1 px-2.5 py-1.5 rounded-full text-[10.5px] font-mono font-semibold cursor-pointer transition-all whitespace-nowrap ${
-              updateResult?.status === 'update_available' && updateResult.remote
-                ? 'flex bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-sm shadow-amber-500/30'
-                : 'hidden 2xl:flex neu-capsule text-slate-700 dark:text-slate-200'
-            }`}
-            title="版本更新中心（在线检查升级与模型库热更新）"
-          >
-            <ArrowUpCircle className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              {updateResult?.status === 'update_available' && updateResult.remote
-                ? `有新版 v${updateResult.remote.version}`
-                : `v${APP_VERSION} 更新`}
-            </span>
-          </button>
+          {hasAvailableUpdate && updateResult?.remote && (
+            <button
+              type="button"
+              id="btn-open-updater"
+              onClick={() => setUpdateModalOpen(true)}
+              className="relative flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[10.5px] font-mono font-semibold cursor-pointer transition-all whitespace-nowrap bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 shadow-sm shadow-amber-500/30"
+              title="发现新版本，点击查看更新详情与升级"
+            >
+              <ArrowUpCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>有新版 v{updateResult.remote.version}</span>
+            </button>
+          )}
 
           {/* Compact Tools Dropdown for small/medium laptop screens (< 2xl) */}
           <div className="relative 2xl:hidden">
@@ -654,7 +706,7 @@ export function App() {
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
               title="更多工具：价格表、台账、版本更新、粒子与皮肤"
             >
-              {updateResult?.status === 'update_available' && (
+              {hasAvailableUpdate && (
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
               )}
               <Wrench className="w-3.5 h-3.5 text-slate-500 dark:text-amber-300" />
@@ -698,24 +750,24 @@ export function App() {
                       </span>
                     )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setToolsMenuOpen(false);
-                      setUpdateModalOpen(true);
-                    }}
-                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      <ArrowUpCircle className="w-3.5 h-3.5 text-amber-500" />
-                      <span>版本更新</span>
-                    </span>
-                    <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                      {updateResult?.status === 'update_available' && updateResult.remote
-                        ? `新版 v${updateResult.remote.version}`
-                        : `v${APP_VERSION}`}
-                    </span>
-                  </button>
+                  {hasAvailableUpdate && updateResult?.remote && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setToolsMenuOpen(false);
+                        setUpdateModalOpen(true);
+                      }}
+                      className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <ArrowUpCircle className="w-3.5 h-3.5 text-amber-500" />
+                        <span>发现新版本</span>
+                      </span>
+                      <span className="text-[10px] font-mono text-amber-600 dark:text-amber-300 font-semibold">
+                        v{updateResult.remote.version}
+                      </span>
+                    </button>
+                  )}
                   <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                   <button
                     type="button"
@@ -921,10 +973,7 @@ export function App() {
                     <button
                       key={t.id}
                       type="button"
-                      onClick={() => {
-                        setActiveTab(t.id);
-                        setHoverInfo(null);
-                      }}
+                      onClick={() => switchTab(t.id)}
                       className={`relative flex items-center gap-1 px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
                         active
                           ? 'neu-pill-active font-bold'
@@ -1030,10 +1079,7 @@ export function App() {
                 onToggleAnimateFlow={store.toggleAnimateFlow}
                 particlesEnabled={store.particlesEnabled}
                 onToggleParticles={store.toggleParticles}
-                onNavigateTab={(tab) => {
-                  setActiveTab(tab);
-                  setHoverInfo(null);
-                }}
+                onNavigateTab={(tab) => switchTab(tab)}
               />
             )}
             {activeTab === 'overall' && (
@@ -1044,15 +1090,14 @@ export function App() {
                 onToggleTheme={toggleTheme}
                 animateFlow={store.animateFlow}
                 onToggleAnimateFlow={store.toggleAnimateFlow}
-                hoverInfo={hoverInfo}
               >
-                {(svgRef) => (
+                {(svgRef, onHover) => (
                   <OverallArchitectureSvg
                     solution={solution}
                     theme={theme}
                     animateFlow={store.animateFlow}
                     svgRef={svgRef}
-                    onHover={setHoverInfo}
+                    onHover={onHover}
                   />
                 )}
               </DiagramViewport>
@@ -1066,7 +1111,6 @@ export function App() {
                 onToggleTheme={toggleTheme}
                 animateFlow={store.animateFlow}
                 onToggleAnimateFlow={store.toggleAnimateFlow}
-                hoverInfo={hoverInfo}
                 toolbarExtras={
                   <div className="flex items-center gap-1 flex-wrap">
                     {[
@@ -1095,14 +1139,14 @@ export function App() {
                   </div>
                 }
               >
-                {(svgRef) => (
+                {(svgRef, onHover) => (
                   <NetworkTopologySvg
                     solution={solution}
                     theme={theme}
                     animateFlow={store.animateFlow}
                     visiblePlanes={visiblePlanes}
                     svgRef={svgRef}
-                    onHover={setHoverInfo}
+                    onHover={onHover}
                   />
                 )}
               </DiagramViewport>
@@ -1116,7 +1160,6 @@ export function App() {
                 onToggleTheme={toggleTheme}
                 animateFlow={store.animateFlow}
                 onToggleAnimateFlow={store.toggleAnimateFlow}
-                hoverInfo={hoverInfo}
                 toolbarExtras={
                   <div className="flex items-center gap-2 flex-wrap">
                     <button
@@ -1156,7 +1199,7 @@ export function App() {
                   </div>
                 }
               >
-                {(svgRef) => (
+                {(svgRef, onHover) => (
                   <RackElevationSvg
                     solution={solution}
                     theme={theme}
@@ -1164,7 +1207,7 @@ export function App() {
                     racksToDisplay={pagedRacks}
                     representativeCounts={dedupeRacks ? repCounts : undefined}
                     svgRef={svgRef}
-                    onHover={setHoverInfo}
+                    onHover={onHover}
                   />
                 )}
               </DiagramViewport>
@@ -1178,15 +1221,14 @@ export function App() {
                 onToggleTheme={toggleTheme}
                 animateFlow={store.animateFlow}
                 onToggleAnimateFlow={store.toggleAnimateFlow}
-                hoverInfo={hoverInfo}
               >
-                {(svgRef) => (
+                {(svgRef, onHover) => (
                   <StorageDataflowSvg
                     solution={solution}
                     theme={theme}
                     animateFlow={store.animateFlow}
                     svgRef={svgRef}
-                    onHover={setHoverInfo}
+                    onHover={onHover}
                   />
                 )}
               </DiagramViewport>
@@ -1234,26 +1276,29 @@ export function App() {
       </Suspense>
       )}
 
-      {/* Offscreen Light-Theme SVG Container for Always-Sharp PPTX Export */}
-      <div
-        aria-hidden="true"
-        className="no-print"
-        style={{ position: 'fixed', left: '-12000px', top: 0, width: '1400px', pointerEvents: 'none', opacity: 0 }}
-      >
-        <OverallArchitectureSvg solution={solution} theme="light" svgRef={exportOverallRef} />
-        <NetworkTopologySvg solution={solution} theme="light" svgRef={exportNetworkRef} />
-        <RackElevationSvg
-          solution={solution}
-          theme="light"
-          racksToDisplay={repRacks.slice(0, 5)}
-          representativeCounts={repCounts}
-          svgRef={exportRackRef}
-        />
-        <StorageDataflowSvg solution={solution} theme="light" svgRef={exportStorageRef} />
-        <ServerExplodedSvg solution={solution} theme="light" explodeRatio={0.88} svgRef={exportExplodedRef} />
-      </div>
+      {/* Offscreen Light-Theme SVG Container — mounted ONLY when ExportModal is open */}
+      {exportOpen && (
+        <div
+          aria-hidden="true"
+          className="no-print"
+          style={{ position: 'fixed', left: '-12000px', top: 0, width: '1400px', pointerEvents: 'none', opacity: 0 }}
+        >
+          <OverallArchitectureSvg solution={solution} theme="light" svgRef={exportOverallRef} />
+          <NetworkTopologySvg solution={solution} theme="light" svgRef={exportNetworkRef} />
+          <RackElevationSvg
+            solution={solution}
+            theme="light"
+            racksToDisplay={repRacks.slice(0, 5)}
+            representativeCounts={repCounts}
+            svgRef={exportRackRef}
+          />
+          <StorageDataflowSvg solution={solution} theme="light" svgRef={exportStorageRef} />
+          <ServerExplodedSvg solution={solution} theme="light" explodeRatio={0.88} svgRef={exportExplodedRef} />
+        </div>
+      )}
 
-      {/* Print-Only Complete PDF Report Layout */}
+      {/* Print-Only Complete PDF Report Layout — mounted ONLY while printing */}
+      {isPrinting && (
       <div className="print-only p-6 space-y-6 bg-white text-slate-900">
         <div className="border-b-2 border-blue-600 pb-4">
           <h1 className="text-2xl font-bold">{activeInput.projectTitle || activeInput.name}</h1>
@@ -1316,6 +1361,7 @@ export function App() {
           </table>
         </div>
       </div>
+      )}
 
       {/* Modals (lazy-loaded & mounted only when opened for fast startup) */}
       <Suspense fallback={null}>
@@ -1337,6 +1383,7 @@ export function App() {
             solution={solution}
             getExportSvgRefs={getExportSvgRefs}
             onRecordExport={handleRecordExport}
+            onPreparePrint={() => flushSync(() => setIsPrinting(true))}
             exportHistoryCount={exportRecords.length}
             onOpenHistory={() => setExportHistoryOpen(true)}
           />

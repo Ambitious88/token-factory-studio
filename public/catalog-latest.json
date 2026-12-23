@@ -1,5 +1,5 @@
 {
-  "patchVersion": "2026.12.22",
+  "patchVersion": "2026.12.23",
   "description": "TokenFactory Studio 官方增量模型与硬件热更新清单（可定期更新此文件，客户端将按 24h / 7天自动静默同步）",
   "models": [],
   "servers": []

@@ -30,7 +30,7 @@ function statusLabel(status: KeyPointStatus): string {
   return '关键瓶颈';
 }
 
-export const ServerExplodedSvg: React.FC<ServerExplodedSvgProps> = ({
+export const ServerExplodedSvg: React.FC<ServerExplodedSvgProps> = React.memo(({
   solution,
   theme,
   explodeRatio = 0.88,
@@ -676,4 +676,4 @@ export const ServerExplodedSvg: React.FC<ServerExplodedSvgProps> = ({
       </text>
     </svg>
   );
-};
+});

@@ -11,8 +11,13 @@ createRoot(document.getElementById('root')!).render(
 
 const splash = document.getElementById('boot-splash');
 if (splash) {
-  requestAnimationFrame(() => {
-    splash.classList.add('boot-done');
-    window.setTimeout(() => splash.remove(), 300);
-  });
+  const minSplashMs = 1350;
+  const elapsed = typeof performance !== 'undefined' ? performance.now() : 0;
+  const delay = Math.max(0, minSplashMs - elapsed);
+  window.setTimeout(() => {
+    requestAnimationFrame(() => {
+      splash.classList.add('boot-done');
+      window.setTimeout(() => splash.remove(), 700);
+    });
+  }, delay);
 }

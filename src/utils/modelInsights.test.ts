@@ -29,11 +29,16 @@ describe('modelInsights', () => {
     expect(Array.isArray(parsed.servers)).toBe(true);
   });
 
-  it('generates API-only profiles for all 26 closed-source models with valid open-source alternatives', () => {
-    expect(CLOSED_SOURCE_MODELS.length).toBe(26);
+  it('generates API-only profiles for all latest closed-source models with valid open-source alternatives and unique IDs', () => {
+    expect(CLOSED_SOURCE_MODELS.length).toBe(30);
     const openIds = new Set(BUILTIN_MODELS.map((m) => m.id));
+    expect(openIds.size).toBe(BUILTIN_MODELS.length);
 
+    const closedIds = new Set<string>();
     for (const model of CLOSED_SOURCE_MODELS) {
+      expect(closedIds.has(model.id), `Duplicate closed model ID: ${model.id}`).toBe(false);
+      expect(openIds.has(model.id), `Closed model ID collides with open catalog: ${model.id}`).toBe(false);
+      closedIds.add(model.id);
       expect(model.isClosedSource).toBe(true);
       expect(model.apiPricingHint).toBeTruthy();
       const profile = getModelProfile(model);

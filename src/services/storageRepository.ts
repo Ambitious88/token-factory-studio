@@ -119,13 +119,17 @@ export async function listExportRecords(query?: ExportQuery): Promise<ExportReco
   } else if (hasIndexedDb()) {
     try {
       const db = await openDatabase();
-      rows = await new Promise<ExportRecord[]>((resolve, reject) => {
-        const tx = db.transaction(STORE_EXPORTS, 'readonly');
-        const store = tx.objectStore(STORE_EXPORTS);
-        const req = store.getAll();
-        req.onsuccess = () => resolve((req.result as ExportRecord[]) ?? []);
-        req.onerror = () => reject(req.error);
-      });
+      try {
+        rows = await new Promise<ExportRecord[]>((resolve, reject) => {
+          const tx = db.transaction(STORE_EXPORTS, 'readonly');
+          const store = tx.objectStore(STORE_EXPORTS);
+          const req = store.getAll();
+          req.onsuccess = () => resolve((req.result as ExportRecord[]) ?? []);
+          req.onerror = () => reject(req.error);
+        });
+      } finally {
+        db.close();
+      }
     } catch {
       rows = readFallbackStorage();
     }
@@ -160,12 +164,16 @@ export async function saveExportRecord(record: ExportRecord): Promise<void> {
   if (hasIndexedDb()) {
     try {
       const db = await openDatabase();
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_EXPORTS, 'readwrite');
-        tx.objectStore(STORE_EXPORTS).put(record);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(STORE_EXPORTS, 'readwrite');
+          tx.objectStore(STORE_EXPORTS).put(record);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } finally {
+        db.close();
+      }
       return;
     } catch {
       // fall through to localStorage fallback
@@ -184,12 +192,16 @@ export async function deleteExportRecord(id: string): Promise<void> {
   if (hasIndexedDb()) {
     try {
       const db = await openDatabase();
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_EXPORTS, 'readwrite');
-        tx.objectStore(STORE_EXPORTS).delete(id);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(STORE_EXPORTS, 'readwrite');
+          tx.objectStore(STORE_EXPORTS).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } finally {
+        db.close();
+      }
       return;
     } catch {
       // fallback
@@ -207,12 +219,16 @@ export async function clearExportRecords(): Promise<void> {
   if (hasIndexedDb()) {
     try {
       const db = await openDatabase();
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_EXPORTS, 'readwrite');
-        tx.objectStore(STORE_EXPORTS).clear();
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(STORE_EXPORTS, 'readwrite');
+          tx.objectStore(STORE_EXPORTS).clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } finally {
+        db.close();
+      }
       return;
     } catch {
       // fallback

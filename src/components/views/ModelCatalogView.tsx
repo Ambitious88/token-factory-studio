@@ -53,7 +53,7 @@ function getModality(m: ModelSpec): ModelModality {
   return m.modality ?? 'llm';
 }
 
-export const ModelCatalogView: React.FC<ModelCatalogViewProps> = ({
+export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
   models,
   servers,
   primaryModelId,
@@ -90,6 +90,16 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = ({
     const map = new Map<string, ModelSpec>();
     allDisplayModels.forEach((m) => map.set(m.id, m));
     return map;
+  }, [allDisplayModels]);
+
+  const { profileMap, vramMap } = useMemo(() => {
+    const pMap = new Map<string, ReturnType<typeof getModelProfile>>();
+    const vMap = new Map<string, number>();
+    for (const m of allDisplayModels) {
+      pMap.set(m.id, getModelProfile(m));
+      vMap.set(m.id, estimateModelWeightGB(m));
+    }
+    return { profileMap: pMap, vramMap: vMap };
   }, [allDisplayModels]);
 
   const selectedIds = useMemo(() => {
@@ -147,7 +157,7 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = ({
       if (activeTab !== 'all' && activeTab !== 'custom' && getModality(m) !== activeTab) return false;
       if (vendorFilter !== 'all' && m.vendor !== vendorFilter) return false;
       if (!q) return true;
-      const profile = getModelProfile(m);
+      const profile = profileMap.get(m.id) ?? getModelProfile(m);
       return (
         m.name.toLowerCase().includes(q) ||
         m.vendor.toLowerCase().includes(q) ||
@@ -158,7 +168,7 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = ({
         profile.modalityLabel.toLowerCase().includes(q)
       );
     });
-  }, [allDisplayModels, accessFilter, activeTab, vendorFilter, query]);
+  }, [allDisplayModels, profileMap, accessFilter, activeTab, vendorFilter, query]);
 
   const activeModel = selectedModelId ? modelMap.get(selectedModelId) ?? null : null;
   const activeIdxInFiltered = activeModel ? filteredModels.findIndex((m) => m.id === activeModel.id) : -1;
@@ -928,18 +938,18 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = ({
           {filteredModels.map((m) => {
             const mod = getModality(m);
             const meta = MODALITY_META[mod];
-            const profile = getModelProfile(m);
+            const profile = profileMap.get(m.id) ?? getModelProfile(m);
             const isPrimary = m.id === primaryModelId;
             const isSelected = selectedIds.has(m.id);
             const shortName = m.name.split('(')[0].trim();
-            const estVram = estimateModelWeightGB(m);
+            const estVram = vramMap.get(m.id) ?? estimateModelWeightGB(m);
 
             return (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setSelectedModelId(m.id)}
-                className={`neural-card group rounded-2xl p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-2.5 hover:-translate-y-0.5 ${
+                className={`neural-card cv-auto group rounded-2xl p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-2.5 hover:-translate-y-0.5 ${
                   isPrimary
                     ? 'ring-2 ring-amber-500/70 border-amber-500/50'
                     : isSelected
@@ -1027,4 +1037,4 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = ({
       </div>
     </div>
   );
-};
+});

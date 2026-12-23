@@ -49,6 +49,30 @@ describe('AI Advisor Engine & Export History Database', () => {
     expect(rec.manualServerCount).toBeLessThanOrEqual(64);
   });
 
+  it('rejects closed-source models in sanitizeAiRecommendation and falls back to deployable models', () => {
+    const baseInput = createInputFromTemplate(baseTemplate);
+    const catalogWithClosed = {
+      ...catalog,
+      models: [
+        ...catalog.models,
+        {
+          ...catalog.models[0],
+          id: 'closed-api-only-test',
+          name: 'Closed API Test',
+          isClosedSource: true,
+        },
+      ],
+    };
+    const rec = sanitizeAiRecommendation(
+      { modelId: 'closed-api-only-test', serverId: baseInput.serverId },
+      catalogWithClosed,
+      baseInput,
+      'cloud'
+    );
+    expect(rec.modelId).not.toBe('closed-api-only-test');
+    expect(rec.modelId).toBe(baseInput.modelId);
+  });
+
   it('persists, searches, filters, and deletes export records without leaking API keys', async () => {
     await clearExportRecords();
     const input = createInputFromTemplate(baseTemplate);

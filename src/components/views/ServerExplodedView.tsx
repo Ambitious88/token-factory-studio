@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Layers, ShieldAlert } from 'lucide-react';
 import type { CalculatedSolution, KeyPointStatus, ServerKeyPoint, ThemeMode } from '../../types';
 import { buildServerKeyPoints } from '../../engine/serverAnatomy';
-import { DiagramViewport, type HoverInfo } from '../diagrams/DiagramViewport';
+import { DiagramViewport } from '../diagrams/DiagramViewport';
 import { ServerExplodedSvg } from '../diagrams/ServerExplodedSvg';
 
 interface ServerExplodedViewProps {
@@ -40,7 +40,6 @@ export const ServerExplodedView: React.FC<ServerExplodedViewProps> = ({
 }) => {
   const [explodeRatio, setExplodeRatio] = useState(0.88);
   const [selectedId, setSelectedId] = useState<string>('kp-interconnect');
-  const [hoverInfo, setHoverInfo] = useState<HoverInfo | null>(null);
 
   const keyPoints = useMemo(() => buildServerKeyPoints(solution), [solution]);
   const selectedKp: ServerKeyPoint =
@@ -60,7 +59,7 @@ export const ServerExplodedView: React.FC<ServerExplodedViewProps> = ({
           onToggleTheme={onToggleTheme}
           animateFlow={animateFlow}
           onToggleAnimateFlow={onToggleAnimateFlow}
-          hoverInfo={hoverInfo}
+
           toolbarExtras={
             <div className="flex items-center gap-2">
               <Layers className="w-3.5 h-3.5 text-amber-500" />
@@ -87,7 +86,7 @@ export const ServerExplodedView: React.FC<ServerExplodedViewProps> = ({
             </div>
           }
         >
-          {(svgRef) => (
+          {(svgRef, onHover) => (
             <ServerExplodedSvg
               solution={solution}
               theme={theme}
@@ -96,7 +95,7 @@ export const ServerExplodedView: React.FC<ServerExplodedViewProps> = ({
               onSelectPoint={(kp) => setSelectedId(kp.id)}
               animateFlow={animateFlow}
               svgRef={svgRef}
-              onHover={setHoverInfo}
+              onHover={onHover}
             />
           )}
         </DiagramViewport>

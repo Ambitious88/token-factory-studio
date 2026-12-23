@@ -51,10 +51,12 @@ function createLlmProxyPlugin(): Plugin {
             }
           }
 
+          const method = (payload.method || 'POST').toUpperCase();
+          const canHaveBody = method !== 'GET' && method !== 'HEAD';
           const upstreamRes = await fetch(parsed.toString(), {
-            method: payload.method || 'POST',
+            method,
             headers: upstreamHeaders,
-            body: payload.body,
+            body: canHaveBody ? payload.body : undefined,
           });
           const text = await upstreamRes.text();
           res.statusCode = upstreamRes.status;
@@ -83,7 +85,7 @@ function createLlmProxyPlugin(): Plugin {
 export default defineConfig({
   base: './',
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version || '1.2.0'),
+    __APP_VERSION__: JSON.stringify(pkg.version || '1.3.2'),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString().slice(0, 10)),
   },
   plugins: [react(), tailwindcss(), createLlmProxyPlugin()],

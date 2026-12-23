@@ -23,7 +23,7 @@ interface NetworkTopologySvgProps {
 const FONT = "'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif";
 const MONO = "'JetBrains Mono', ui-monospace, Menlo, monospace";
 
-export const NetworkTopologySvg: React.FC<NetworkTopologySvgProps> = ({
+export const NetworkTopologySvg: React.FC<NetworkTopologySvgProps> = React.memo(({
   solution,
   theme,
   animateFlow = false,
@@ -876,4 +876,4 @@ export const NetworkTopologySvg: React.FC<NetworkTopologySvgProps> = ({
       )}
     </svg>
   );
-};
+});

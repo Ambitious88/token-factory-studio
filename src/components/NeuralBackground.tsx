@@ -23,7 +23,7 @@ interface Ripple {
   alpha: number;
 }
 
-export const NeuralBackground: React.FC<NeuralBackgroundProps> = ({ enabled, theme }) => {
+export const NeuralBackground: React.FC<NeuralBackgroundProps> = React.memo(({ enabled, theme }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -34,6 +34,7 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = ({ enabled, the
     if (!ctx) return;
 
     let animId = 0;
+    let disposed = false;
     const dpr = 1;
     let width = window.innerWidth;
     let height = window.innerHeight;
@@ -91,6 +92,7 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = ({ enabled, the
     let tick = 0;
 
     const render = (now: number = 0) => {
+      if (disposed) return;
       animId = requestAnimationFrame(render);
       if (document.hidden || now - lastFrameTime < frameInterval) {
         return;
@@ -178,11 +180,11 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = ({ enabled, the
         ctx.stroke();
       }
 
-      animId = requestAnimationFrame(render);
     };
 
     animId = requestAnimationFrame(render);
     return () => {
+      disposed = true;
       cancelAnimationFrame(animId);
       window.removeEventListener('mousemove', handleMove);
       window.removeEventListener('mousedown', handleClick);
@@ -201,4 +203,4 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = ({ enabled, the
       className="no-print fixed inset-0 w-full h-full pointer-events-none z-[1]"
     />
   );
-};
+});

@@ -14,7 +14,7 @@ interface OverallArchitectureSvgProps {
 const FONT = "'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif";
 const MONO = "'JetBrains Mono', ui-monospace, Menlo, monospace";
 
-export const OverallArchitectureSvg: React.FC<OverallArchitectureSvgProps> = ({
+export const OverallArchitectureSvg: React.FC<OverallArchitectureSvgProps> = React.memo(({
   solution,
   theme,
   animateFlow = false,
@@ -830,4 +830,4 @@ export const OverallArchitectureSvg: React.FC<OverallArchitectureSvgProps> = ({
       )}
     </svg>
   );
-};
+});

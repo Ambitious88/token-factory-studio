@@ -127,7 +127,7 @@ const SCENARIO_ACCENT: Record<WizardScenarioId, { ring: string; bg: string; icon
   },
 };
 
-export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
+export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
   step,
   onStepChange,
   input,
@@ -1261,4 +1261,4 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
       )}
     </div>
   );
-};
+});

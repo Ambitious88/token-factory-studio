@@ -8,6 +8,8 @@ let dbInitialized = false;
 let mainWindowRef = null;
 let splashWindowRef = null;
 let splashShownAt = 0;
+let splashDelayTimer = null;
+let splashFallbackTimer = null;
 
 // Single-instance lock: double-clicking the desktop icon again focuses the existing window
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -125,7 +127,7 @@ function registerIpcHandlers() {
         Number(record.totalGpus || 0),
         Number(record.capexWan || 0),
         String(record.boundaryLabel || ''),
-        JSON.stringify(record.snapshot || null),
+        JSON.stringify(record.snapshotInput || record.snapshot || null),
         JSON.stringify(record)
       );
       return;
@@ -167,10 +169,12 @@ function registerIpcHandlers() {
           headers[k] = v;
         }
       }
+      const method = String((req && req.method) || 'POST').toUpperCase();
+      const canHaveBody = method !== 'GET' && method !== 'HEAD';
       const upstream = await fetch(parsed.toString(), {
-        method: (req && req.method) || 'POST',
+        method,
         headers,
-        body: req && typeof req.body === 'string' ? req.body : undefined,
+        body: canHaveBody && req && typeof req.body === 'string' ? req.body : undefined,
       });
       const text = await upstream.text();
       return { ok: upstream.ok, status: upstream.status, text };
@@ -223,8 +227,20 @@ function createSplashWindow() {
   return splash;
 }
 
+function clearSplashTimers() {
+  if (splashDelayTimer) {
+    clearTimeout(splashDelayTimer);
+    splashDelayTimer = null;
+  }
+  if (splashFallbackTimer) {
+    clearTimeout(splashFallbackTimer);
+    splashFallbackTimer = null;
+  }
+}
+
 function closeSplashAndShowMain() {
-  if (mainWindowRef && !mainWindowRef.isVisible()) {
+  clearSplashTimers();
+  if (mainWindowRef && !mainWindowRef.isDestroyed() && !mainWindowRef.isVisible()) {
     mainWindowRef.show();
     mainWindowRef.focus();
   }
@@ -254,15 +270,18 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     const elapsed = Date.now() - splashShownAt;
-    const minDisplayMs = 850;
+    const minDisplayMs = 2200;
     const delay = Math.max(0, minDisplayMs - elapsed);
-    setTimeout(closeSplashAndShowMain, delay);
+    if (splashDelayTimer) clearTimeout(splashDelayTimer);
+    splashDelayTimer = setTimeout(closeSplashAndShowMain, delay);
   });
 
   // Safety fallback so splash can never stay stuck
-  setTimeout(closeSplashAndShowMain, 10000);
+  if (splashFallbackTimer) clearTimeout(splashFallbackTimer);
+  splashFallbackTimer = setTimeout(closeSplashAndShowMain, 10000);
 
   mainWindow.on('closed', () => {
+    clearSplashTimers();
     mainWindowRef = null;
   });
 
@@ -297,6 +316,18 @@ if (gotSingleInstanceLock) {
     });
   });
 }
+
+app.on('before-quit', () => {
+  clearSplashTimers();
+  if (sqliteDb) {
+    try {
+      sqliteDb.close();
+    } catch {
+      // ignore close errors on shutdown
+    }
+    sqliteDb = null;
+  }
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

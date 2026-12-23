@@ -665,10 +665,14 @@ function calcCellMetricsRaw(
   const offloadedGB = Math.max(0, Math.round((neededVramGB - usableVramPerCardGB) * 10) / 10);
   const vlOffloadBufferGB = config.vlOffloadAfterEncode ? vlDiskGB : 0;
 
+  const isUspForRam = config.multiGpuMode === 'usp_parallel' && config.gpuCount > 1;
+  const activeWorkersForRam = isUspForRam ? 1 : Math.max(1, config.gpuCount);
+  const totalSwapRamNeedGB = (offloadedGB + vlOffloadBufferGB) * activeWorkersForRam + 12;
+
   let vramStatus: MatrixVramStatus;
   if (neededVramGB <= usableVramPerCardGB) {
     vramStatus = 'full_vram';
-  } else if (config.enableBlockSwap && offloadedGB + vlOffloadBufferGB + 12 <= config.ramCapacityGB) {
+  } else if (config.enableBlockSwap && totalSwapRamNeedGB <= config.ramCapacityGB) {
     vramStatus = 'block_swap';
   } else {
     vramStatus = 'oom';

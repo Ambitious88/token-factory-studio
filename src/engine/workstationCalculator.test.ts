@@ -80,4 +80,35 @@ describe('Creator Workstation Configurator (MiniMax H3 · ComfyUI)', () => {
     expect(priced.roi!.paybackMonths).toBeGreaterThan(0);
     expect(priced.roi!.selfCostPerClipRmb).toBeGreaterThan(0);
   });
+
+  it('accounts for per-worker system RAM offload in multi_worker multi-GPU mode', () => {
+    const tightRam = calculateWorkstation({
+      ...DEFAULT_WORKSTATION_CONFIG,
+      cpuId: 'cpu-tr-9985wx',
+      ramTypeId: 'ddr5_5600_rdimm',
+      ramCapacityGB: 64,
+      gpuId: 'gpu-4090-24g',
+      gpuCount: 4,
+      multiGpuMode: 'multi_worker',
+      h3VariantId: 'h3_33b_official',
+      h3Precision: 'FP8',
+      enableBlockSwap: true,
+    });
+    const plentyRam = calculateWorkstation({
+      ...DEFAULT_WORKSTATION_CONFIG,
+      cpuId: 'cpu-tr-9985wx',
+      ramTypeId: 'ddr5_5600_rdimm',
+      ramCapacityGB: 256,
+      gpuId: 'gpu-4090-24g',
+      gpuCount: 4,
+      multiGpuMode: 'multi_worker',
+      h3VariantId: 'h3_33b_official',
+      h3Precision: 'FP8',
+      enableBlockSwap: true,
+    });
+    const tight720 = tightRam.matrix.find((m) => m.resolution === '720P' && m.durationSec === 5)!;
+    const plenty720 = plentyRam.matrix.find((m) => m.resolution === '720P' && m.durationSec === 5)!;
+    expect(tight720.vramStatus).toBe('oom');
+    expect(plenty720.vramStatus).toBe('block_swap');
+  });
 });

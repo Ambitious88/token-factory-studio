@@ -19,8 +19,11 @@ interface DiagramViewportProps {
   animateFlow?: boolean;
   onToggleAnimateFlow?: () => void;
   toolbarExtras?: React.ReactNode;
-  hoverInfo: HoverInfo | null;
-  children: (svgRef: React.RefObject<SVGSVGElement | null>) => React.ReactNode;
+  hoverInfo?: HoverInfo | null;
+  children: (
+    svgRef: React.RefObject<SVGSVGElement | null>,
+    onHover: (info: HoverInfo | null) => void
+  ) => React.ReactNode;
 }
 
 export const DiagramViewport: React.FC<DiagramViewportProps> = ({
@@ -35,6 +38,8 @@ export const DiagramViewport: React.FC<DiagramViewportProps> = ({
   children,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [internalHover, setInternalHover] = useState<HoverInfo | null>(null);
+  const activeHover = hoverInfo !== undefined ? hoverInfo : internalHover;
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
@@ -103,7 +108,7 @@ export const DiagramViewport: React.FC<DiagramViewportProps> = ({
   const isDark = theme === 'dark';
 
   return (
-    <div className="flex flex-col h-full min-h-[540px] rounded-xl border border-slate-200/80 dark:border-slate-700/60 overflow-hidden shadow-lg bg-white/95 dark:bg-slate-950/80 backdrop-blur-md">
+    <div className="flex flex-col h-full min-h-[540px] rounded-xl border border-slate-200/80 dark:border-slate-700/60 overflow-hidden shadow-lg bg-white/95 dark:bg-slate-950/92">
       {/* Toolbar */}
       <div className="no-print flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-slate-800/80">
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -217,35 +222,35 @@ export const DiagramViewport: React.FC<DiagramViewportProps> = ({
           }}
         >
           <div className="w-full max-w-[1400px] shadow-md rounded-xl overflow-hidden border border-slate-200/80 dark:border-slate-700/80">
-            {children(svgRef)}
+            {children(svgRef, setInternalHover)}
           </div>
         </div>
 
         {/* Floating Hover Inspector Card */}
-        {hoverInfo && (
-          <div className="no-print pointer-events-none absolute bottom-3 left-3 max-w-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm shadow-lg px-3.5 py-2.5 text-xs z-20">
+        {activeHover && (
+          <div className="no-print pointer-events-none absolute bottom-3 left-3 max-w-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 shadow-lg px-3.5 py-2.5 text-xs z-20">
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="font-semibold text-slate-900 dark:text-slate-100">{hoverInfo.title}</span>
-              {hoverInfo.badge && (
+              <span className="font-semibold text-slate-900 dark:text-slate-100">{activeHover.title}</span>
+              {activeHover.badge && (
                 <span
                   className="px-1.5 py-0.5 rounded text-[10px] font-medium text-white shrink-0"
-                  style={{ backgroundColor: hoverInfo.badgeColor ?? '#2563eb' }}
+                  style={{ backgroundColor: activeHover.badgeColor ?? '#2563eb' }}
                 >
-                  {hoverInfo.badge}
+                  {activeHover.badge}
                 </span>
               )}
             </div>
             <div className="space-y-1">
-              {hoverInfo.lines.map((line, i) => (
+              {activeHover.lines.map((line, i) => (
                 <div key={i} className="flex items-center justify-between gap-4 text-[11px]">
                   <span className="text-slate-500 dark:text-slate-400">{line.label}</span>
                   <span className="font-mono text-slate-800 dark:text-slate-200 text-right">{line.value}</span>
                 </div>
               ))}
             </div>
-            {hoverInfo.note && (
+            {activeHover.note && (
               <p className="mt-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-500 dark:text-slate-400">
-                {hoverInfo.note}
+                {activeHover.note}
               </p>
             )}
           </div>

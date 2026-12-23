@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareSemver, parseCatalogPatchJson, parseRemoteRelease, shouldRunScheduledCatalogSync } from './updater';
+import { compareSemver, createMockUpdateResult, parseCatalogPatchJson, parseRemoteRelease, shouldRunScheduledCatalogSync } from './updater';
 
 describe('updater utilities', () => {
   it('compares SemVer strings accurately', () => {
@@ -41,6 +41,10 @@ describe('updater utilities', () => {
           browser_download_url: 'https://github.com/acme/token-factory-studio/releases/download/v1.4.0/TokenFactory-Studio-1.4.0-arm64.dmg',
         },
         {
+          name: 'TokenFactory-Studio-1.4.0-x64.dmg',
+          browser_download_url: 'https://github.com/acme/token-factory-studio/releases/download/v1.4.0/TokenFactory-Studio-1.4.0-x64.dmg',
+        },
+        {
           name: 'catalog-patch-202701.json',
           browser_download_url: 'https://github.com/acme/token-factory-studio/releases/download/v1.4.0/catalog-patch-202701.json',
         },
@@ -51,8 +55,17 @@ describe('updater utilities', () => {
     expect(parsed.releaseDate).toBe('2027-01-10');
     expect(parsed.windowsExeUrl).toContain('TokenFactory-Studio-1.4.0.exe');
     expect(parsed.macDmgUrl).toContain('TokenFactory-Studio-1.4.0-arm64.dmg');
+    expect(parsed.macArm64DmgUrl).toContain('TokenFactory-Studio-1.4.0-arm64.dmg');
+    expect(parsed.macX64DmgUrl).toContain('TokenFactory-Studio-1.4.0-x64.dmg');
     expect(parsed.catalogPatchUrl).toContain('catalog-patch-202701.json');
     expect(parsed.releaseNotes).toContain('支持新显卡 B300');
+  });
+
+  it('generates a mock update version strictly newer than currentVersion', () => {
+    const mock = createMockUpdateResult('1.3.2');
+    expect(mock.status).toBe('update_available');
+    expect(mock.remote?.version).toBe('1.3.3');
+    expect(compareSemver(mock.remote!.version, '1.3.2')).toBe(1);
   });
 
   it('parses catalog patch JSON and marks entries as custom', () => {

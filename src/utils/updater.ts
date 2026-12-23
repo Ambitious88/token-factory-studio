@@ -1,9 +1,9 @@
 import type { ModelSpec, ServerSpec } from '../types';
 
 export const APP_VERSION: string =
-  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.2.0';
+  typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.3.2';
 export const BUILD_DATE: string =
-  typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : '2026-12-22';
+  typeof __BUILD_TIME__ !== 'undefined' ? __BUILD_TIME__ : '2026-12-23';
 
 export const UPDATER_SETTINGS_KEY = 'token_factory_updater_v1';
 export const DEFAULT_UPDATE_URL = './version.json';
@@ -21,6 +21,8 @@ export interface RemoteVersionManifest {
   webUrl?: string;
   windowsExeUrl?: string;
   macDmgUrl?: string;
+  macArm64DmgUrl?: string;
+  macX64DmgUrl?: string;
   catalogPatchUrl?: string;
   sha256?: string;
   sourceType: 'manifest' | 'github';
@@ -62,6 +64,14 @@ export function detectClientOs(): 'win' | 'mac' | 'other' {
   if (/Macintosh|Mac OS X/i.test(ua)) return 'mac';
   if (/Windows/i.test(ua)) return 'win';
   return 'other';
+}
+
+export function detectClientArch(): 'arm64' | 'x64' | 'unknown' {
+  if (typeof window === 'undefined') return 'unknown';
+  const bridgeArch = (window as unknown as { tokenFactoryDesktop?: { arch?: string } }).tokenFactoryDesktop?.arch;
+  if (bridgeArch === 'arm64' || bridgeArch === 'aarch64') return 'arm64';
+  if (bridgeArch === 'x64' || bridgeArch === 'x86_64') return 'x64';
+  return 'unknown';
 }
 
 export function loadUpdateSettings(): UpdateSettings {
@@ -171,7 +181,8 @@ export function parseRemoteRelease(raw: unknown): RemoteVersionManifest {
       .slice(0, 12);
 
     let windowsExeUrl = '';
-    let macDmgUrl = '';
+    let macArm64DmgUrl = '';
+    let macX64DmgUrl = '';
     let macFallbackDmgUrl = '';
     let catalogPatchUrl = '';
     if (Array.isArray(obj.assets)) {
@@ -185,8 +196,10 @@ export function parseRemoteRelease(raw: unknown): RemoteVersionManifest {
           windowsExeUrl = dlUrl;
         }
         if (name.endsWith('.dmg')) {
-          if (name.includes('arm64')) {
-            macDmgUrl = dlUrl;
+          if (name.includes('arm64') || name.includes('aarch64')) {
+            macArm64DmgUrl = dlUrl;
+          } else if (name.includes('x64') || name.includes('intel') || name.includes('amd64')) {
+            macX64DmgUrl = dlUrl;
           } else if (!macFallbackDmgUrl) {
             macFallbackDmgUrl = dlUrl;
           }
@@ -197,13 +210,21 @@ export function parseRemoteRelease(raw: unknown): RemoteVersionManifest {
       }
     }
 
+    const clientArch = detectClientArch();
+    const resolvedMacDmgUrl =
+      clientArch === 'x64'
+        ? macX64DmgUrl || macFallbackDmgUrl || macArm64DmgUrl
+        : macArm64DmgUrl || macFallbackDmgUrl || macX64DmgUrl;
+
     return {
       version,
       releaseDate: typeof obj.published_at === 'string' ? obj.published_at.slice(0, 10) : undefined,
       releaseNotes: releaseNotes.length > 0 ? releaseNotes : ['详见 GitHub Release 发布说明'],
       webUrl: typeof obj.html_url === 'string' ? obj.html_url : undefined,
       windowsExeUrl: windowsExeUrl || undefined,
-      macDmgUrl: macDmgUrl || macFallbackDmgUrl || undefined,
+      macDmgUrl: resolvedMacDmgUrl || undefined,
+      macArm64DmgUrl: macArm64DmgUrl || undefined,
+      macX64DmgUrl: macX64DmgUrl || undefined,
       catalogPatchUrl: catalogPatchUrl || undefined,
       sourceType: 'github',
     };
@@ -351,13 +372,28 @@ export async function applyWebHardRefresh(): Promise<void> {
   window.location.replace(url.toString());
 }
 
+function bumpPatchVersion(version: string): string {
+  const parts = version
+    .trim()
+    .replace(/^v/i, '')
+    .split('-')[0]
+    .split('.')
+    .map((p) => {
+      const n = Number.parseInt(p, 10);
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    });
+  while (parts.length < 3) parts.push(0);
+  parts[2] += 1;
+  return `${parts[0]}.${parts[1]}.${parts[2]}`;
+}
+
 export function createMockUpdateResult(currentVersion: string = APP_VERSION): UpdateCheckResult {
   return {
     status: 'update_available',
     currentVersion,
     checkedAt: new Date().toLocaleString('zh-CN'),
     remote: {
-      version: '1.3.0',
+      version: bumpPatchVersion(currentVersion),
       releaseDate: '2026-12-28',
       releaseNotes: [
         '新增最新开源旗舰模型与显卡参数热更新包',
