@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowLeftRight,
   ArrowUpCircle,
+  BookOpen,
   Bot,
   Box,
   Calculator,
@@ -72,8 +73,10 @@ import {
   APP_VERSION,
   checkForUpdates,
   createMockUpdateResult,
+  fetchCatalogPatch,
   loadUpdateSettings,
   saveUpdateSettings,
+  shouldRunScheduledCatalogSync,
   type UpdateCheckResult,
 } from './utils/updater';
 import { AiAdvisorPanel } from './components/wizard/AiAdvisorPanel';
@@ -104,6 +107,9 @@ const WorkstationConfiguratorView = lazy(() =>
 );
 const TokenRelayEconomicsView = lazy(() =>
   import('./components/views/TokenRelayEconomicsView').then((m) => ({ default: m.TokenRelayEconomicsView }))
+);
+const ModelCatalogView = lazy(() =>
+  import('./components/views/ModelCatalogView').then((m) => ({ default: m.ModelCatalogView }))
 );
 const CatalogModal = lazy(() =>
   import('./components/CatalogModal').then((m) => ({ default: m.CatalogModal }))
@@ -157,19 +163,39 @@ export function App() {
   const [skippedVersion, setSkippedVersion] = useState<string | undefined>(() => loadUpdateSettings().skippedVersion);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
 
-  // Silent update check on startup if enabled
+  // Silent update check & scheduled catalog auto-sync on startup
   useEffect(() => {
     const s = loadUpdateSettings();
-    if (!s.autoCheckOnStart) return;
     let cancelled = false;
-    void checkForUpdates(s.updateUrl, APP_VERSION).then((res) => {
-      if (cancelled) return;
-      setUpdateResult(res);
-      saveUpdateSettings({ ...s, lastCheckedAt: res.checkedAt });
-    });
+    if (s.autoCheckOnStart) {
+      void checkForUpdates(s.updateUrl, APP_VERSION).then((res) => {
+        if (cancelled) return;
+        setUpdateResult(res);
+        saveUpdateSettings({ ...loadUpdateSettings(), lastCheckedAt: res.checkedAt });
+      });
+    }
+    if (shouldRunScheduledCatalogSync(s)) {
+      void fetchCatalogPatch(s.catalogSyncUrl)
+        .then((payload) => {
+          if (cancelled) return;
+          if (payload.models.length > 0 || payload.servers.length > 0) {
+            store.importCatalogPatch(payload.models, payload.servers);
+          }
+          saveUpdateSettings({
+            ...loadUpdateSettings(),
+            lastCatalogSyncedAt: Date.now(),
+            lastCatalogSyncedLabel: new Date().toLocaleString('zh-CN'),
+            lastCatalogPatchVersion: payload.patchVersion,
+          });
+        })
+        .catch(() => {
+          // silent background sync failure should never interrupt user workflow
+        });
+    }
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Sync URL hash with uiMode & wizardStep so browser Back/Forward navigates wizard pages naturally
@@ -182,6 +208,8 @@ export function App() {
         setUiMode('workstation');
       } else if (h === '#token-relay') {
         setUiMode('token_relay');
+      } else if (h === '#models') {
+        setUiMode('models');
       } else {
         const m = h.match(/^#wizard\/([1-4])$/);
         if (m) {
@@ -204,6 +232,8 @@ export function App() {
         ? '#workstation'
         : uiMode === 'token_relay'
         ? '#token-relay'
+        : uiMode === 'models'
+        ? '#models'
         : `#wizard/${wizardStep}`;
     if (window.location.hash !== desired) {
       window.history.pushState(null, '', desired);
@@ -435,6 +465,20 @@ export function App() {
             >
               <Calculator className="w-3 h-3 shrink-0" />
               <span>Token 算账</span>
+            </button>
+            <button
+              type="button"
+              id="btn-mode-models"
+              onClick={() => setUiMode('models')}
+              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+                uiMode === 'models'
+                  ? 'neu-pill-active text-slate-900 dark:text-amber-300'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title="全量模型百科（圆角卡片列表、完整能力与场景详情、模型库热更新）"
+            >
+              <BookOpen className="w-3 h-3 shrink-0" />
+              <span>模型百科</span>
             </button>
           </div>
 
@@ -786,7 +830,27 @@ export function App() {
       </header>
 
       {/* Main Workspace: Wizard OR Workstation OR Token Relay Economics OR Pro Studio */}
-      {uiMode === 'token_relay' ? (
+      {uiMode === 'models' ? (
+        <main className="no-print relative z-10 flex-1 min-h-0 overflow-hidden">
+          <Suspense fallback={<div className="h-full flex items-center justify-center text-xs text-slate-400">正在加载模型百科...</div>}>
+            <ModelCatalogView
+              models={catalog.models}
+              servers={catalog.servers}
+              primaryModelId={activeInput.modelId}
+              primaryPrecision={activeInput.precision}
+              additionalModels={activeInput.additionalModels ?? []}
+              onUpdateSolution={store.updateActiveInput}
+              onNavigateToDesign={(mode) => {
+                setUiMode(mode);
+                if (mode === 'wizard') setWizardStep(1);
+              }}
+              onNavigateToTokenRelay={() => setUiMode('token_relay')}
+              onOpenCustomCatalogModal={() => setCatalogOpen(true)}
+              onImportCatalogPatch={store.importCatalogPatch}
+            />
+          </Suspense>
+        </main>
+      ) : uiMode === 'token_relay' ? (
         <main className="no-print relative z-10 flex-1 min-h-0 overflow-hidden">
           <Suspense fallback={<div className="h-full flex items-center justify-center text-xs text-slate-400">正在加载 Token 算账工作台...</div>}>
             <TokenRelayEconomicsView
@@ -821,6 +885,7 @@ export function App() {
             onUpdate={store.updateActiveInput}
             onOpenExport={() => setExportOpen(true)}
             onOpenPriceBook={() => setPriceBookOpen(true)}
+            onOpenModelCatalog={() => setUiMode('models')}
             onEnterProMode={() => setUiMode('pro')}
             aiSettings={aiSettings}
             aiMessages={aiMessages}

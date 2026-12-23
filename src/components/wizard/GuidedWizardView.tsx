@@ -69,6 +69,7 @@ interface GuidedWizardViewProps {
   onUpdate: (patch: Partial<SolutionInput>) => void;
   onOpenExport: () => void;
   onOpenPriceBook: () => void;
+  onOpenModelCatalog?: () => void;
   onEnterProMode: () => void;
   aiSettings: AiSettingsState;
   aiMessages: AiChatMessage[];
@@ -138,6 +139,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
   onUpdate,
   onOpenExport,
   onOpenPriceBook,
+  onOpenModelCatalog,
   onEnterProMode,
   aiSettings,
   aiMessages,
@@ -357,6 +359,16 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = ({
                     涵盖 LLM、Embedding 向量、Rerank 重排、OCR 文档解析、安全护栏、视频/图像 DiT、TTS/ASR 语音与全模态；可自由组合多主力模型。
                   </div>
                 </div>
+                {onOpenModelCatalog && (
+                  <button
+                    type="button"
+                    onClick={onOpenModelCatalog}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-indigo-500/35 bg-indigo-500/10 hover:bg-indigo-500/20 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 transition cursor-pointer shrink-0"
+                  >
+                    <span>查看全量模型百科</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                )}
               </div>
               <ModelMultiPicker
                 models={catalog.models}

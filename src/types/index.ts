@@ -58,7 +58,7 @@ export type MainTab =
   | 'tco'
   | 'compare';
 export type ThemeMode = 'light' | 'dark';
-export type AppUiMode = 'wizard' | 'pro' | 'workstation' | 'token_relay';
+export type AppUiMode = 'wizard' | 'pro' | 'workstation' | 'token_relay' | 'models';
 export type ModelCategory =
   | 'DeepSeek'
   | 'Qwen'
@@ -107,6 +107,10 @@ export interface ModelSpec {
   recommendedEngine: string;
   description: string;
   isCustom?: boolean;
+  /** True for closed-source API-only models shown in the encyclopedia (not locally deployable) */
+  isClosedSource?: boolean;
+  apiPricingHint?: string;
+  openSourceAlternatives?: string[];
 }
 
 export interface ServerSpec {

@@ -9,6 +9,9 @@ export const UPDATER_SETTINGS_KEY = 'token_factory_updater_v1';
 export const DEFAULT_UPDATE_URL = './version.json';
 export const GITHUB_RELEASES_API_URL =
   'https://api.github.com/repos/Ambitious88/token-factory-studio/releases/latest';
+export const DEFAULT_CATALOG_SYNC_URL_WEB = './catalog-latest.json';
+export const DEFAULT_CATALOG_SYNC_URL_DESKTOP =
+  'https://ambitious88.github.io/token-factory-studio/catalog-latest.json';
 
 export interface RemoteVersionManifest {
   version: string;
@@ -28,6 +31,12 @@ export interface UpdateSettings {
   autoCheckOnStart: boolean;
   lastCheckedAt?: string;
   skippedVersion?: string;
+  autoSyncCatalog: boolean;
+  catalogSyncIntervalHours: 24 | 168;
+  catalogSyncUrl: string;
+  lastCatalogSyncedAt?: number;
+  lastCatalogSyncedLabel?: string;
+  lastCatalogPatchVersion?: string;
 }
 
 export interface CatalogPatchPayload {
@@ -56,11 +65,19 @@ export function detectClientOs(): 'win' | 'mac' | 'other' {
 }
 
 export function loadUpdateSettings(): UpdateSettings {
-  const defaultUrl = getDesktopUpdaterBridge() ? GITHUB_RELEASES_API_URL : DEFAULT_UPDATE_URL;
+  const isDesktop = Boolean(getDesktopUpdaterBridge());
+  const defaultUrl = isDesktop ? GITHUB_RELEASES_API_URL : DEFAULT_UPDATE_URL;
+  const defaultCatalogUrl = isDesktop ? DEFAULT_CATALOG_SYNC_URL_DESKTOP : DEFAULT_CATALOG_SYNC_URL_WEB;
   try {
     const raw = localStorage.getItem(UPDATER_SETTINGS_KEY);
     if (!raw) {
-      return { updateUrl: defaultUrl, autoCheckOnStart: true };
+      return {
+        updateUrl: defaultUrl,
+        autoCheckOnStart: true,
+        autoSyncCatalog: true,
+        catalogSyncIntervalHours: 24,
+        catalogSyncUrl: defaultCatalogUrl,
+      };
     }
     const parsed = JSON.parse(raw) as Partial<UpdateSettings>;
     return {
@@ -68,10 +85,37 @@ export function loadUpdateSettings(): UpdateSettings {
       autoCheckOnStart: typeof parsed.autoCheckOnStart === 'boolean' ? parsed.autoCheckOnStart : true,
       lastCheckedAt: typeof parsed.lastCheckedAt === 'string' ? parsed.lastCheckedAt : undefined,
       skippedVersion: typeof parsed.skippedVersion === 'string' ? parsed.skippedVersion : undefined,
+      autoSyncCatalog: typeof parsed.autoSyncCatalog === 'boolean' ? parsed.autoSyncCatalog : true,
+      catalogSyncIntervalHours: parsed.catalogSyncIntervalHours === 168 ? 168 : 24,
+      catalogSyncUrl:
+        typeof parsed.catalogSyncUrl === 'string' && parsed.catalogSyncUrl.trim()
+          ? parsed.catalogSyncUrl.trim()
+          : defaultCatalogUrl,
+      lastCatalogSyncedAt: typeof parsed.lastCatalogSyncedAt === 'number' ? parsed.lastCatalogSyncedAt : undefined,
+      lastCatalogSyncedLabel:
+        typeof parsed.lastCatalogSyncedLabel === 'string' ? parsed.lastCatalogSyncedLabel : undefined,
+      lastCatalogPatchVersion:
+        typeof parsed.lastCatalogPatchVersion === 'string' ? parsed.lastCatalogPatchVersion : undefined,
     };
   } catch {
-    return { updateUrl: defaultUrl, autoCheckOnStart: true };
+    return {
+      updateUrl: defaultUrl,
+      autoCheckOnStart: true,
+      autoSyncCatalog: true,
+      catalogSyncIntervalHours: 24,
+      catalogSyncUrl: defaultCatalogUrl,
+    };
   }
+}
+
+export function shouldRunScheduledCatalogSync(
+  settings: UpdateSettings,
+  nowMs: number = Date.now()
+): boolean {
+  if (!settings.autoSyncCatalog || !settings.catalogSyncUrl.trim()) return false;
+  if (!settings.lastCatalogSyncedAt) return true;
+  const intervalMs = settings.catalogSyncIntervalHours * 60 * 60 * 1000;
+  return nowMs - settings.lastCatalogSyncedAt >= intervalMs;
 }
 
 export function saveUpdateSettings(settings: UpdateSettings): void {
@@ -256,12 +300,13 @@ export function parseCatalogPatchJson(text: string): CatalogPatchPayload {
     .filter((s): s is ServerSpec => Boolean(s && typeof s === 'object' && typeof (s as ServerSpec).id === 'string' && typeof (s as ServerSpec).name === 'string'))
     .map((s) => ({ ...s, isCustom: true }));
 
-  if (models.length === 0 && servers.length === 0) {
+  const patchVersion = typeof parsed.patchVersion === 'string' ? parsed.patchVersion : undefined;
+  if (models.length === 0 && servers.length === 0 && !patchVersion) {
     throw new Error('热更新包中未发现有效的 models 或 servers 条目');
   }
 
   return {
-    patchVersion: typeof parsed.patchVersion === 'string' ? parsed.patchVersion : undefined,
+    patchVersion,
     models,
     servers,
   };

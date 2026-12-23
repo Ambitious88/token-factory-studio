@@ -1,14 +1,14 @@
 {
-  "version": "1.2.3",
+  "version": "1.3.1",
   "releaseDate": "2026-12-22",
   "minSupportedVersion": "1.0.0",
   "releaseNotes": [
-    "修复极简向导第 1→2→3 步台数锁死 8 台的 Bug：切换场景、模型、风冷/液冷、芯片或调度平台均实时按需求动态重算台数",
-    "修复 Tailwind v4 层级覆盖导致风冷/液冷卡片无选中高亮的问题，并全站恢复 ring-2 选中边框生效",
-    "修复第 3 步「访问方式与安全合规」和「网络与高可用档位」选中反馈不明显问题，统一增加醒目高亮边框与对勾图标"
+    "模型百科扩充至 82 款全量模型：新增 26 款主流闭源旗舰（GPT-5.2 / o3 / Claude Opus & Sonnet 4.5 / Gemini 3 Pro / Grok 4 / 豆包 / 文心 / 混元 / Veo 3 / Sora 2 / 可灵 2.6 / 即梦 / Midjourney v7 等）",
+    "闭源模型独立标识「闭源·仅API」并支持一键筛选、展示云端计费口径与「本地私有化最佳开源平替推荐」，可一键跳转「Token 算账」",
+    "新增模型库定期自动更新机制：支持启动静默按 24h / 7天自动同步远程 catalog-latest.json（免重打包）"
   ],
   "webUrl": "https://ambitious88.github.io/token-factory-studio/",
   "windowsExeUrl": "",
   "macDmgUrl": "",
-  "catalogPatchUrl": ""
+  "catalogPatchUrl": "https://ambitious88.github.io/token-factory-studio/catalog-latest.json"
 }

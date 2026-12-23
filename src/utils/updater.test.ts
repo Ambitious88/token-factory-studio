@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareSemver, parseCatalogPatchJson, parseRemoteRelease } from './updater';
+import { compareSemver, parseCatalogPatchJson, parseRemoteRelease, shouldRunScheduledCatalogSync } from './updater';
 
 describe('updater utilities', () => {
   it('compares SemVer strings accurately', () => {
@@ -82,5 +82,24 @@ describe('updater utilities', () => {
     expect(payload.patchVersion).toBe('2026.12.2');
     expect(payload.models.length).toBe(1);
     expect(payload.models[0].isCustom).toBe(true);
+  });
+
+  it('accepts empty baseline catalog-latest.json with patchVersion and schedules periodic sync', () => {
+    const empty = parseCatalogPatchJson(JSON.stringify({ patchVersion: '2026.12.22', models: [], servers: [] }));
+    expect(empty.patchVersion).toBe('2026.12.22');
+    expect(empty.models.length).toBe(0);
+
+    const base = {
+      updateUrl: './version.json',
+      autoCheckOnStart: true,
+      autoSyncCatalog: true,
+      catalogSyncIntervalHours: 24 as const,
+      catalogSyncUrl: './catalog-latest.json',
+    };
+    const now = Date.now();
+    expect(shouldRunScheduledCatalogSync(base, now)).toBe(true);
+    expect(shouldRunScheduledCatalogSync({ ...base, lastCatalogSyncedAt: now - 3600 * 1000 }, now)).toBe(false);
+    expect(shouldRunScheduledCatalogSync({ ...base, lastCatalogSyncedAt: now - 25 * 3600 * 1000 }, now)).toBe(true);
+    expect(shouldRunScheduledCatalogSync({ ...base, autoSyncCatalog: false }, now)).toBe(false);
   });
 });
