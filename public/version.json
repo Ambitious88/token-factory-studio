@@ -1,11 +1,10 @@
 {
-  "version": "1.4.0",
-  "releaseDate": "2026-12-23",
+  "version": "1.4.5",
+  "releaseDate": "2026-12-24",
   "minSupportedVersion": "1.0.0",
   "releaseNotes": [
-    "新增 Word 完整版技术方案书（.docx）一键导出：包含专业封面、自动目录、10 章完整技术方案正文、5 张高清内嵌架构图、八大服务器硬件核查点、BOM/机柜/TCO/诊断及五阶段实施与验收标准表，导出即可直接交付客户",
-    "导出 PPTX 支持上传自定义企业 PPT 模板（.pptx / .potx）：自动解析模板主题配色、字体、封面/正文底图与企业 Logo 并支持透明页眉与一键套用，同时新增多模型混部页与封底页",
-    "全面完成切页流畅度优化（Keep-Alive 缓存 + WorkspaceLoader 即时加载动效）、2026.12 最新 98 款全量模型百科升级与 9 项核心 Bug 修复"
+    "投入产出比页新增「方案参数同步状态条」与「同步方案参数」按钮，并支持逐项「随方案 / 回方案」切换，既自动带入当前方案与价格表数据又保留自由修改",
+    "延续 v1.4.4 完整财务模型、3 种折旧法、IT/制冷 PUE 电费拆分、NPV/IRR 与动态曲线解析"
   ],
   "webUrl": "https://ambitious88.github.io/token-factory-studio/",
   "windowsExeUrl": "",

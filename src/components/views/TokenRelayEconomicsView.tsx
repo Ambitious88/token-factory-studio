@@ -21,7 +21,9 @@ import {
 import {
   analyzeTokenRelayWithAi,
   calculateTokenRelayEconomics,
+  LOCAL_CAPEX_PRESETS,
   TOKEN_PRICE_PRESETS,
+  TOKENS_PER_CHINESE_CHAR,
 } from '../../engine/tokenRelayCalculator';
 import type {
   AiSettingsState,
@@ -54,6 +56,7 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
     content: string;
   } | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [hoveredMonth, setHoveredMonth] = useState<number | null>(null);
 
   const handleAiAnalyze = async () => {
     setAiLoading(true);
@@ -68,35 +71,68 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
     }
   };
 
-  // Chart math (36-month cumulative spending)
+  // Chart math (dynamic horizon synced to local depreciation life: 36 / 48 / 60 months)
+  const curveData = result.curveHorizon;
+  const horizonMonths = result.horizonMonths;
+
   const maxCurveWan = useMemo(() => {
     let maxVal = 1;
-    for (const pt of result.curve36m) {
+    for (const pt of curveData) {
       maxVal = Math.max(maxVal, pt.officialCumWan, pt.relayCumWan, pt.localCumWan ?? 0);
     }
-    return maxVal * 1.08;
-  }, [result.curve36m]);
+    return maxVal * 1.12;
+  }, [curveData]);
 
   const chartW = 640;
-  const chartH = 230;
-  const padL = 54;
-  const padR = 24;
-  const padT = 18;
+  const chartH = 248;
+  const padL = 58;
+  const padR = 26;
+  const padT = 26;
   const padB = 34;
   const plotW = chartW - padL - padR;
   const plotH = chartH - padT - padB;
 
-  const toX = (m: number) => padL + (m / 36) * plotW;
+  const toX = (m: number) => padL + (m / horizonMonths) * plotW;
   const toY = (wan: number) => padT + plotH - (wan / maxCurveWan) * plotH;
 
-  const buildPath = (getter: (pt: (typeof result.curve36m)[number]) => number | null) => {
-    const pts = result.curve36m
+  const buildPath = (getter: (pt: (typeof curveData)[number]) => number | null) => {
+    const pts = curveData
       .map((pt) => {
         const v = getter(pt);
         return v === null ? null : `${toX(pt.month).toFixed(1)},${toY(v).toFixed(1)}`;
       })
       .filter((x): x is string => x !== null);
     return pts.length > 1 ? `M ${pts.join(' L ')}` : '';
+  };
+
+  const monthTicks = useMemo(() => {
+    if (horizonMonths === 60) return [0, 12, 24, 36, 48, 60];
+    if (horizonMonths === 48) return [0, 8, 16, 24, 32, 40, 48];
+    return [0, 6, 12, 18, 24, 30, 36];
+  }, [horizonMonths]);
+
+  const keyTableMonths = useMemo(() => {
+    const base = [0, 12, 24, 36];
+    if (horizonMonths > 36) base.push(horizonMonths);
+    return base;
+  }, [horizonMonths]);
+
+  const hoveredSnap = useMemo(() => {
+    if (hoveredMonth === null) return null;
+    const m = Math.max(0, Math.min(horizonMonths, hoveredMonth));
+    const official = Math.round(((result.officialMonthlyRmb * m) / 10000) * 100) / 100;
+    const relay = Math.round(((result.relayMonthlyRmb * m) / 10000) * 100) / 100;
+    const local = result.hasLocalPricing
+      ? Math.round((result.localCapexWan + (result.localMonthlyOpexOnlyRmb * m) / 10000) * 100) / 100
+      : null;
+    return { month: m, official, relay, local };
+  }, [hoveredMonth, horizonMonths, result]);
+
+  const handleChartMouseMove = (e: React.MouseEvent<SVGRectElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    setHoveredMonth(Math.round(ratio * horizonMonths));
   };
 
   return (
@@ -209,6 +245,18 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                         className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
                       />
                     </label>
+                    <label className="col-span-2 block">
+                      <span className="text-slate-500 dark:text-slate-400">月有效工作天数（天/月，7×24 可填 30）</span>
+                      <input
+                        type="number"
+                        step={1}
+                        min={1}
+                        max={31}
+                        value={config.chatWorkDaysPerMonth}
+                        onChange={(e) => onUpdate({ chatWorkDaysPerMonth: Math.max(1, Math.min(31, Number(e.target.value) || 22)) })}
+                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                      />
+                    </label>
                   </div>
                 )}
               </div>
@@ -262,6 +310,17 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                       />
                     </label>
                     <label className="block">
+                      <span className="text-slate-500 dark:text-slate-400">单次输出 Tokens</span>
+                      <input
+                        type="number"
+                        step={200}
+                        min={50}
+                        value={config.agentAvgOutputTokens}
+                        onChange={(e) => onUpdate({ agentAvgOutputTokens: Math.max(50, Number(e.target.value) || 600) })}
+                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                      />
+                    </label>
+                    <label className="block">
                       <span className="text-slate-500 dark:text-slate-400">Agent 多轮放大 (×)</span>
                       <input
                         type="number"
@@ -270,6 +329,18 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                         max={8}
                         value={config.agentMultiStepMultiplier}
                         onChange={(e) => onUpdate({ agentMultiStepMultiplier: Math.max(1, Number(e.target.value) || 1) })}
+                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                      />
+                    </label>
+                    <label className="col-span-2 block">
+                      <span className="text-slate-500 dark:text-slate-400">月有效工作天数（天/月，7×24 可填 30）</span>
+                      <input
+                        type="number"
+                        step={1}
+                        min={1}
+                        max={31}
+                        value={config.agentWorkDaysPerMonth}
+                        onChange={(e) => onUpdate({ agentWorkDaysPerMonth: Math.max(1, Math.min(31, Number(e.target.value) || 22)) })}
                         className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
                       />
                     </label>
@@ -288,7 +359,7 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                       className="w-3.5 h-3.5 accent-teal-600"
                     />
                     <FileText className="w-3.5 h-3.5 text-teal-500" />
-                    文档摘要 / 合同审核批处理
+                    文档摘要 / 批处理（{TOKENS_PER_CHINESE_CHAR} Tok/字）
                   </span>
                   <span className="font-mono text-[10.5px] text-slate-500">{result.scenes[2].totalM}M/月</span>
                 </label>
@@ -495,6 +566,31 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                     </button>
                   )}
                 </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {LOCAL_CAPEX_PRESETS.map((lp) => (
+                    <button
+                      key={lp.id}
+                      type="button"
+                      id={`btn-local-preset-${lp.id}`}
+                      title={lp.note}
+                      onClick={() =>
+                        onUpdate({
+                          localCapexWan: lp.localCapexWan,
+                          localDepreciationYears: lp.localDepreciationYears,
+                          localAnnualPowerWan: lp.localAnnualPowerWan,
+                          localAnnualOpsWan: lp.localAnnualOpsWan,
+                        })
+                      }
+                      className={`px-2 py-0.5 rounded-md border text-[10px] font-medium cursor-pointer transition-colors ${
+                        config.localCapexWan === lp.localCapexWan
+                          ? 'border-indigo-500 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                          : 'border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:border-indigo-400'
+                      }`}
+                    >
+                      {lp.label}
+                    </button>
+                  ))}
+                </div>
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <label className="block">
                     <span className="text-slate-500 dark:text-slate-400">一次性硬件投入 (万元)</span>
@@ -544,13 +640,16 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                     <input
                       type="number"
                       min="0"
-                      step="1"
+                      step="0.5"
                       value={config.localAnnualOpsWan}
                       onChange={(e) => onUpdate({ localAnnualOpsWan: Math.max(0, Number(e.target.value) || 0) })}
                       className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
                     />
                   </label>
                 </div>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-relaxed">
+                  参考量级：单机工作站年电费约 0.5–1 万 / 年运维 1–2 万；8 卡企业机年电费约 4–6 万。中小团队请先点上方预设，避免默认 18 万/年固定开销导致难以回本。
+                </p>
               </div>
             </section>
 
@@ -694,8 +793,19 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                             : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                         }`}
                       >
-                        {f.winner === 'local' ? '偏向本地' : f.winner === 'relay' ? '偏向中转' : '适合混合'}
+                        {f.winner === 'local'
+                          ? '偏向本地'
+                          : f.winner === 'relay'
+                          ? '偏向中转'
+                          : f.relayPts === 0 && f.localPts === 0
+                          ? '未计分'
+                          : '适合混合'}
                       </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[9.5px] font-mono text-slate-500 dark:text-slate-400">
+                      <span>中转 +{f.relayPts}</span>
+                      <span>·</span>
+                      <span>本地 +{f.localPts}</span>
                     </div>
                     <p className="text-slate-600 dark:text-slate-300 leading-snug">{f.reason}</p>
                   </div>
@@ -758,8 +868,8 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                 <div className="text-xl font-bold font-mono text-emerald-700 dark:text-emerald-300 mt-0.5">
                   ¥{result.cacheSavingsVsNoCacheRmb.toLocaleString()}
                 </div>
-                <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                  按 {config.promptCacheHitPct}% 命中率折算
+                <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                  官方口径（中转省 ¥{result.relayCacheSavingsRmb.toLocaleString()}）
                 </div>
               </div>
               <div className="neural-card rounded-2xl p-3.5">
@@ -820,12 +930,21 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                     </div>
                     <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
                       {result.paybackMonthsVsRelay !== null
-                        ? `较中转回本 ~${result.paybackMonthsVsRelay} 个月`
-                        : '当前用量低于本地月运维，暂不回本'}
+                        ? `较中转回本 ~${result.paybackMonthsVsRelay} 月${
+                            result.paybackMonthsVsOfficial !== null
+                              ? ` · 较官方 ~${result.paybackMonthsVsOfficial} 月`
+                              : ''
+                          }`
+                        : '当前月账单低于固定电费运维，暂不回本'}
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                      {result.localAmortizedUnitPricePerM !== null
+                        ? `均价 ¥${result.localAmortizedUnitPricePerM}/M · 运维门槛 ${result.opexFloorTokensBillion ?? '-'} 亿/月`
+                        : '—'}
                     </div>
                     {result.breakevenMonthlyTokensBillion !== null && (
                       <div className="text-[10.5px] font-mono text-indigo-600 dark:text-amber-300">
-                        盈亏临界点：{result.breakevenMonthlyTokensBillion} 亿 Tokens/月
+                        {config.localDepreciationYears}年折旧临界点：{result.breakevenMonthlyTokensBillion} 亿 Tokens/月
                       </div>
                     )}
                   </>
@@ -858,14 +977,17 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
               )}
             </div>
 
-            {/* 4. 36-Month Cumulative Cashflow SVG Chart */}
-            <section className="neural-card rounded-2xl p-4 space-y-2.5">
+            {/* 4. Dynamic-Horizon Cumulative Cashflow SVG Chart + Interactive Readout + Interpretation Panel */}
+            <section className="neural-card rounded-2xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-blue-600 dark:text-sky-400" />
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    36 个月累计总支出对比曲线（万元）
+                    {horizonMonths} 个月累计总支出对比曲线（万元）
                   </h3>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 hidden sm:inline">
+                    · 鼠标悬停曲线可查看任意月份累计账单
+                  </span>
                 </div>
                 <div className="flex items-center gap-3 text-[11px] font-medium">
                   <span className="flex items-center gap-1 text-slate-500 dark:text-slate-300">
@@ -876,13 +998,36 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                   </span>
                   {result.hasLocalPricing && (
                     <span className="flex items-center gap-1 text-indigo-600 dark:text-indigo-300">
-                      <span className="w-3 h-0.5 bg-indigo-500 inline-block" /> 本地部署
+                      <span className="w-3 h-0.5 bg-indigo-500 inline-block" /> 本地部署（{config.localDepreciationYears}年折旧窗口）
                     </span>
                   )}
                 </div>
               </div>
 
-              <svg viewBox={`0 0 ${chartW} ${chartH}`} width="100%" className="max-h-[240px]">
+              {/* Hover Snapshot Ribbon */}
+              {hoveredSnap && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-100/90 dark:bg-white/6 px-3 py-1.5 text-[11px] font-mono">
+                  <span className="font-sans font-bold text-slate-800 dark:text-white">
+                    第 {hoveredSnap.month} 个月累计账单快照
+                  </span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-slate-600 dark:text-slate-300">官方 ¥{hoveredSnap.official}万</span>
+                    <span className="text-emerald-700 dark:text-emerald-300 font-semibold">中转 ¥{hoveredSnap.relay}万</span>
+                    {hoveredSnap.local !== null && (
+                      <>
+                        <span className="text-indigo-700 dark:text-indigo-300 font-semibold">本地 ¥{hoveredSnap.local}万</span>
+                        <span className={hoveredSnap.local <= hoveredSnap.relay ? 'text-emerald-600 dark:text-emerald-300 font-bold' : 'text-amber-600 dark:text-amber-300 font-bold'}>
+                          {hoveredSnap.local <= hoveredSnap.relay
+                            ? `本地省 ¥${(hoveredSnap.relay - hoveredSnap.local).toFixed(2)}万`
+                            : `本地多 ¥${(hoveredSnap.local - hoveredSnap.relay).toFixed(2)}万`}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <svg viewBox={`0 0 ${chartW} ${chartH}`} width="100%" className="max-h-[255px] select-none">
                 {[0, 0.25, 0.5, 0.75, 1].map((t, i) => {
                   const y = padT + plotH * (1 - t);
                   const val = Math.round(maxCurveWan * t);
@@ -895,7 +1040,7 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                     </g>
                   );
                 })}
-                {[0, 6, 12, 18, 24, 30, 36].map((m) => (
+                {monthTicks.map((m) => (
                   <text key={m} x={toX(m)} y={chartH - 10} textAnchor="middle" fill="#94a3b8" fontSize="10" fontFamily="monospace">
                     {m}月
                   </text>
@@ -910,31 +1055,185 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                   <path d={buildPath((p) => p.localCumWan)} fill="none" stroke="#6366f1" strokeWidth="2.6" />
                 )}
 
-                {/* Breakeven marker if within 36 months */}
-                {result.hasLocalPricing && result.paybackMonthsVsRelay !== null && result.paybackMonthsVsRelay <= 36 && (() => {
-                  const m = result.paybackMonthsVsRelay;
-                  const cumWan = (result.relayMonthlyRmb * m) / 10000;
-                  const cx = toX(m);
-                  const cy = toY(cumWan);
+                {/* Dual Breakeven Markers with collision-aware horizontal & vertical offsets */}
+                {result.hasLocalPricing && (() => {
+                  const mOff =
+                    result.paybackMonthsVsOfficial !== null && result.paybackMonthsVsOfficial <= horizonMonths
+                      ? result.paybackMonthsVsOfficial
+                      : null;
+                  const mRel =
+                    result.paybackMonthsVsRelay !== null && result.paybackMonthsVsRelay <= horizonMonths
+                      ? result.paybackMonthsVsRelay
+                      : null;
+                  const cxOff = mOff !== null ? toX(mOff) : null;
+                  const cyOff = mOff !== null ? toY((result.officialMonthlyRmb * mOff) / 10000) : null;
+                  const cxRel = mRel !== null ? toX(mRel) : null;
+                  const cyRel = mRel !== null ? toY((result.relayMonthlyRmb * mRel) / 10000) : null;
+                  const tooClose = cxOff !== null && cxRel !== null && Math.abs(cxOff - cxRel) < 108;
+                  const offLabelX =
+                    cxOff !== null
+                      ? Math.min(
+                          chartW - padR - 98,
+                          Math.max(padL, tooClose && cxOff <= cxRel! ? cxOff - 102 : cxOff - 49)
+                        )
+                      : 0;
+                  const offLabelY =
+                    cyOff !== null ? Math.min(padT + plotH - 20, Math.max(padT + 2, cyOff + 10)) : 0;
+                  const relLabelX =
+                    cxRel !== null
+                      ? Math.min(
+                          chartW - padR - 104,
+                          Math.max(padL, tooClose && cxRel < cxOff! ? cxRel - 106 : cxRel - 52)
+                        )
+                      : 0;
+                  const relLabelY =
+                    cyRel !== null ? Math.max(2, Math.min(padT + plotH - 24, cyRel - 25)) : 0;
+
                   return (
-                    <g>
-                      <line x1={cx} y1={padT} x2={cx} y2={padT + plotH} stroke="#f59e0b" strokeWidth="1.2" strokeDasharray="3 3" />
-                      <circle cx={cx} cy={cy} r="5" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.5" />
-                      <rect x={Math.min(chartW - 125, Math.max(padL, cx - 50))} y={Math.max(4, cy - 26)} width={104} height={19} rx={5} fill="#f59e0b" />
-                      <text
-                        x={Math.min(chartW - 125, Math.max(padL, cx - 50)) + 52}
-                        y={Math.max(4, cy - 26) + 13}
-                        textAnchor="middle"
-                        fill="#0f172a"
-                        fontSize="9.5"
-                        fontWeight="700"
-                      >
-                        {m}个月回本交叉
-                      </text>
+                    <g className="pointer-events-none">
+                      {mOff !== null && cxOff !== null && cyOff !== null && (
+                        <g>
+                          <line x1={cxOff} y1={padT} x2={cxOff} y2={padT + plotH} stroke="#0ea5e9" strokeWidth="1" strokeDasharray="3 3" strokeOpacity="0.7" />
+                          <circle cx={cxOff} cy={cyOff} r="4.5" fill="#0ea5e9" stroke="#ffffff" strokeWidth="1.4" />
+                          <rect x={offLabelX} y={offLabelY} width={98} height={17} rx={4} fill="#0ea5e9" fillOpacity="0.92" />
+                          <text x={offLabelX + 49} y={offLabelY + 11.5} textAnchor="middle" fill="#ffffff" fontSize="9" fontWeight="700">
+                            较官方 {mOff}月回本
+                          </text>
+                        </g>
+                      )}
+                      {mRel !== null && cxRel !== null && cyRel !== null && (
+                        <g>
+                          <line x1={cxRel} y1={padT} x2={cxRel} y2={padT + plotH} stroke="#f59e0b" strokeWidth="1.2" strokeDasharray="3 3" />
+                          <circle cx={cxRel} cy={cyRel} r="5" fill="#f59e0b" stroke="#ffffff" strokeWidth="1.5" />
+                          <rect x={relLabelX} y={relLabelY} width={104} height={19} rx={5} fill="#f59e0b" />
+                          <text x={relLabelX + 52} y={relLabelY + 13} textAnchor="middle" fill="#0f172a" fontSize="9.5" fontWeight="700">
+                            较中转 {mRel}月回本
+                          </text>
+                        </g>
+                      )}
                     </g>
                   );
                 })()}
+
+                {/* Hover Crosshair & Dots */}
+                {hoveredSnap && (
+                  <g className="pointer-events-none">
+                    <line
+                      x1={toX(hoveredSnap.month)}
+                      y1={padT}
+                      x2={toX(hoveredSnap.month)}
+                      y2={padT + plotH}
+                      stroke="#64748b"
+                      strokeWidth="1"
+                      strokeDasharray="2 2"
+                    />
+                    <circle cx={toX(hoveredSnap.month)} cy={toY(hoveredSnap.official)} r="3.5" fill="#94a3b8" stroke="#fff" strokeWidth="1" />
+                    <circle cx={toX(hoveredSnap.month)} cy={toY(hoveredSnap.relay)} r="4" fill="#10b981" stroke="#fff" strokeWidth="1.2" />
+                    {hoveredSnap.local !== null && (
+                      <circle cx={toX(hoveredSnap.month)} cy={toY(hoveredSnap.local)} r="4" fill="#6366f1" stroke="#fff" strokeWidth="1.2" />
+                    )}
+                  </g>
+                )}
+
+                {/* Invisible Hover Capture Overlay */}
+                <rect
+                  x={padL}
+                  y={padT}
+                  width={plotW}
+                  height={plotH}
+                  fill="transparent"
+                  className="cursor-crosshair"
+                  onMouseMove={handleChartMouseMove}
+                  onMouseLeave={() => setHoveredMonth(null)}
+                />
               </svg>
+
+              {/* Dynamic Curve Interpretation Panel */}
+              <div
+                id="panel-relay-curve-insights"
+                className={`rounded-xl border p-3.5 space-y-2.5 text-[11.5px] ${
+                  result.curveInsights.tone === 'local'
+                    ? 'border-indigo-300/70 dark:border-indigo-500/35 bg-indigo-50/55 dark:bg-indigo-950/20'
+                    : result.curveInsights.tone === 'hybrid'
+                    ? 'border-amber-300/70 dark:border-amber-500/35 bg-amber-50/55 dark:bg-amber-950/20'
+                    : 'border-emerald-300/70 dark:border-emerald-500/35 bg-emerald-50/50 dark:bg-emerald-950/20'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        result.curveInsights.tone === 'local'
+                          ? 'bg-indigo-500'
+                          : result.curveInsights.tone === 'hybrid'
+                          ? 'bg-amber-500'
+                          : 'bg-emerald-500'
+                      }`}
+                    />
+                    <span>曲线解析：{result.curveInsights.headline}</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-white/75 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300">
+                    基于当前参数实时推演
+                  </span>
+                </div>
+
+                <ul className="space-y-1 text-slate-700 dark:text-slate-200 leading-relaxed list-disc pl-4 text-[11px]">
+                  {result.curveInsights.bullets.map((line, i) => (
+                    <li key={i}>{line}</li>
+                  ))}
+                </ul>
+
+                {/* Key Milestone Comparison Table */}
+                <div className="overflow-x-auto rounded-lg border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-slate-950/60">
+                  <table className="w-full text-right text-[10.5px] font-mono border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-400">
+                        <th className="py-1.5 px-2.5 text-left font-sans">时间节点</th>
+                        <th className="py-1.5 px-2">官方累计</th>
+                        <th className="py-1.5 px-2 text-emerald-700 dark:text-emerald-300">中转累计</th>
+                        {result.hasLocalPricing && (
+                          <>
+                            <th className="py-1.5 px-2 text-indigo-700 dark:text-indigo-300">本地累计</th>
+                            <th className="py-1.5 px-2.5">本地 vs 中转</th>
+                          </>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                      {keyTableMonths.map((m) => {
+                        const offW = Math.round(((result.officialMonthlyRmb * m) / 10000) * 100) / 100;
+                        const relW = Math.round(((result.relayMonthlyRmb * m) / 10000) * 100) / 100;
+                        const locW = result.hasLocalPricing
+                          ? Math.round((result.localCapexWan + (result.localMonthlyOpexOnlyRmb * m) / 10000) * 100) / 100
+                          : null;
+                        const diffW = locW !== null ? Math.round((relW - locW) * 100) / 100 : null;
+                        return (
+                          <tr key={m}>
+                            <td className="py-1.5 px-2.5 text-left font-sans font-semibold text-slate-700 dark:text-slate-200">
+                              {m === 0 ? '第 0 月（启动）' : `第 ${m} 个月`}
+                            </td>
+                            <td className="py-1.5 px-2 text-slate-600 dark:text-slate-300">¥{offW.toFixed(2)}万</td>
+                            <td className="py-1.5 px-2 text-emerald-700 dark:text-emerald-300">¥{relW.toFixed(2)}万</td>
+                            {result.hasLocalPricing && locW !== null && diffW !== null && (
+                              <>
+                                <td className="py-1.5 px-2 text-indigo-700 dark:text-indigo-300">¥{locW.toFixed(2)}万</td>
+                                <td className={`py-1.5 px-2.5 font-bold ${diffW >= 0 ? 'text-emerald-600 dark:text-emerald-300' : 'text-amber-600 dark:text-amber-300'}`}>
+                                  {diffW >= 0 ? `省 ¥${diffW.toFixed(2)}万` : `贵 ¥${Math.abs(diffW).toFixed(2)}万`}
+                                </td>
+                              </>
+                            )}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <p className="text-[11px] font-medium text-slate-700 dark:text-slate-200 pt-0.5">
+                  <strong className="text-slate-900 dark:text-white">结论建议：</strong>
+                  {result.curveInsights.summaryVerdict}
+                </p>
+              </div>
             </section>
           </div>
         </div>

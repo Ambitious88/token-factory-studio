@@ -29,6 +29,7 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  TrendingUp,
   Upload,
   Wrench,
   X,
@@ -109,6 +110,8 @@ const loadWorkstationConfiguratorView = () =>
   import('./components/views/WorkstationConfiguratorView').then((m) => ({ default: m.WorkstationConfiguratorView }));
 const loadTokenRelayEconomicsView = () =>
   import('./components/views/TokenRelayEconomicsView').then((m) => ({ default: m.TokenRelayEconomicsView }));
+const loadFactoryRoiView = () =>
+  import('./components/views/FactoryRoiView').then((m) => ({ default: m.FactoryRoiView }));
 const loadModelCatalogView = () =>
   import('./components/views/ModelCatalogView').then((m) => ({ default: m.ModelCatalogView }));
 
@@ -120,6 +123,7 @@ const TcoAnalysisView = lazy(loadTcoAnalysisView);
 const ComparisonView = lazy(loadComparisonView);
 const WorkstationConfiguratorView = lazy(loadWorkstationConfiguratorView);
 const TokenRelayEconomicsView = lazy(loadTokenRelayEconomicsView);
+const FactoryRoiView = lazy(loadFactoryRoiView);
 const ModelCatalogView = lazy(loadModelCatalogView);
 const CatalogModal = lazy(() =>
   import('./components/CatalogModal').then((m) => ({ default: m.CatalogModal }))
@@ -170,6 +174,10 @@ const MODE_LOADING_META: Record<AppUiMode, { title: string; subtitle: string }> 
   token_relay: {
     title: '正在加载 Token 算账工作台…',
     subtitle: '首次进入正在初始化多场景用量与 36 个月成本模型',
+  },
+  roi: {
+    title: '正在加载 Token 工厂投入产出比工作台…',
+    subtitle: '首次进入正在初始化折旧率、电费、NPV/IRR 与敏感性分析模型',
   },
   models: {
     title: '正在加载全量模型百科…',
@@ -241,6 +249,8 @@ export function App() {
         setUiMode('workstation');
       } else if (h === '#token-relay') {
         setUiMode('token_relay');
+      } else if (h === '#roi') {
+        setUiMode('roi');
       } else if (h === '#models') {
         setUiMode('models');
       } else {
@@ -265,6 +275,8 @@ export function App() {
         ? '#workstation'
         : uiMode === 'token_relay'
         ? '#token-relay'
+        : uiMode === 'roi'
+        ? '#roi'
         : uiMode === 'models'
         ? '#models'
         : `#wizard/${wizardStep}`;
@@ -291,6 +303,7 @@ export function App() {
     pro: uiMode === 'pro',
     workstation: uiMode === 'workstation',
     token_relay: uiMode === 'token_relay',
+    roi: uiMode === 'roi',
     models: uiMode === 'models',
   }));
 
@@ -307,6 +320,8 @@ export function App() {
       void loadWorkstationConfiguratorView();
     } else if (mode === 'token_relay') {
       void loadTokenRelayEconomicsView();
+    } else if (mode === 'roi') {
+      void loadFactoryRoiView();
     } else if (mode === 'models') {
       void loadModelCatalogView();
     }
@@ -378,6 +393,7 @@ export function App() {
   const openModelsMode = useCallback(() => switchUiMode('models'), [switchUiMode]);
   const openProMode = useCallback(() => switchUiMode('pro'), [switchUiMode]);
   const openTokenRelayMode = useCallback(() => switchUiMode('token_relay'), [switchUiMode]);
+  const openRoiMode = useCallback(() => switchUiMode('roi'), [switchUiMode]);
   const navigateToDesign = useCallback(
     (mode: 'wizard' | 'pro') => {
       switchUiMode(mode);
@@ -579,8 +595,8 @@ export function App() {
 
           <div className="h-5 w-px bg-slate-300/60 dark:bg-white/10 hidden sm:block" />
 
-          {/* Dual UI Mode Switcher (极简向导 | 专业工作台) */}
-          <div className="flex items-center p-0.5 rounded-full neu-capsule text-[11px] font-semibold shrink-0">
+          {/* Top UI Mode Switcher (6 modes) */}
+          <div className="flex items-center p-0.5 rounded-full neu-capsule text-[11px] font-semibold shrink min-w-0 overflow-x-auto">
             <button
               type="button"
               id="btn-mode-wizard"
@@ -642,6 +658,22 @@ export function App() {
             >
               <Calculator className="w-3 h-3 shrink-0" />
               <span>Token 算账</span>
+            </button>
+            <button
+              type="button"
+              id="btn-mode-roi"
+              onMouseEnter={() => preloadMode('roi')}
+              onFocus={() => preloadMode('roi')}
+              onClick={() => switchUiMode('roi')}
+              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+                uiMode === 'roi'
+                  ? 'neu-pill-active text-slate-900 dark:text-amber-300'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+              title="Token 工厂投入产出比测算（联动当前方案与价格表，含折旧率/电费/OPEX/NPV/IRR/敏感性矩阵）"
+            >
+              <TrendingUp className="w-3 h-3 shrink-0" />
+              <span>投入产出比</span>
             </button>
             <button
               type="button"
@@ -1059,6 +1091,29 @@ export function App() {
         </main>
       )}
 
+      {mountedModes.roi && (
+        <main className={`no-print relative z-10 flex-1 min-h-0 overflow-hidden ${uiMode === 'roi' ? '' : 'hidden'}`}>
+          <Suspense
+            fallback={
+              <WorkspaceLoader
+                title={MODE_LOADING_META.roi.title}
+                subtitle={MODE_LOADING_META.roi.subtitle}
+              />
+            }
+          >
+            <FactoryRoiView
+              solution={solution}
+              config={store.factoryRoiConfig}
+              onUpdate={store.updateFactoryRoiConfig}
+              onReset={store.resetFactoryRoiConfig}
+              onOpenPriceBook={openPriceBookModal}
+              onNavigateToTokenRelay={openTokenRelayMode}
+              aiSettings={aiSettings}
+            />
+          </Suspense>
+        </main>
+      )}
+
       {mountedModes.workstation && (
         <main className={`no-print relative z-10 flex-1 min-h-0 overflow-hidden ${uiMode === 'workstation' ? '' : 'hidden'}`}>
           <Suspense
@@ -1440,6 +1495,7 @@ export function App() {
                 solution={solution}
                 onUpdateInput={store.updateActiveInput}
                 onOpenPriceBook={openPriceBookModal}
+                onOpenFactoryRoi={openRoiMode}
               />
             )}
 

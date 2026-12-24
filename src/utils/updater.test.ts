@@ -62,10 +62,10 @@ describe('updater utilities', () => {
   });
 
   it('generates a mock update version strictly newer than currentVersion', () => {
-    const mock = createMockUpdateResult('1.4.0');
+    const mock = createMockUpdateResult('1.4.5');
     expect(mock.status).toBe('update_available');
-    expect(mock.remote?.version).toBe('1.4.1');
-    expect(compareSemver(mock.remote!.version, '1.4.0')).toBe(1);
+    expect(mock.remote?.version).toBe('1.4.6');
+    expect(compareSemver(mock.remote!.version, '1.4.5')).toBe(1);
   });
 
   it('parses catalog patch JSON and marks entries as custom', () => {

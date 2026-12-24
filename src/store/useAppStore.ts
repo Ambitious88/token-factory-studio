@@ -4,8 +4,10 @@ import { BUILTIN_TEMPLATES, createInputFromTemplate } from '../data/templates';
 import { calculateSolution, type CatalogData } from '../engine/calculator';
 import { DEFAULT_WORKSTATION_CONFIG } from '../engine/workstationCalculator';
 import { DEFAULT_TOKEN_RELAY_CONFIG } from '../engine/tokenRelayCalculator';
+import { DEFAULT_FACTORY_ROI_CONFIG } from '../engine/roiCalculator';
 import type {
   AppUiMode,
+  FactoryRoiConfig,
   ModelSpec,
   ServerSpec,
   SolutionInput,
@@ -26,6 +28,7 @@ interface PersistedState {
   priceBook: Record<string, number>;
   workstationConfig: WorkstationConfig;
   tokenRelayConfig: TokenRelayConfig;
+  factoryRoiConfig: FactoryRoiConfig;
   theme: ThemeMode;
   uiMode: AppUiMode;
   particlesEnabled: boolean;
@@ -45,6 +48,7 @@ function getHashUiMode(): AppUiMode | null {
   const h = window.location.hash;
   if (h === '#workstation') return 'workstation';
   if (h === '#token-relay') return 'token_relay';
+  if (h === '#roi') return 'roi';
   if (h === '#models') return 'models';
   if (h === '#pro') return 'pro';
   if (h.startsWith('#wizard/')) return 'wizard';
@@ -78,12 +82,19 @@ function loadInitialState(): PersistedState {
               ? parsed.tokenRelayConfig
               : {}),
           },
+          factoryRoiConfig: {
+            ...DEFAULT_FACTORY_ROI_CONFIG,
+            ...(parsed.factoryRoiConfig && typeof parsed.factoryRoiConfig === 'object'
+              ? parsed.factoryRoiConfig
+              : {}),
+          },
           theme: parsed.theme === 'light' ? 'light' : 'dark',
           uiMode:
             hashMode ??
             (parsed.uiMode === 'pro' ||
             parsed.uiMode === 'workstation' ||
             parsed.uiMode === 'token_relay' ||
+            parsed.uiMode === 'roi' ||
             parsed.uiMode === 'models'
               ? parsed.uiMode
               : 'wizard'),
@@ -106,6 +117,7 @@ function loadInitialState(): PersistedState {
       priceBook: {},
       workstationConfig: { ...DEFAULT_WORKSTATION_CONFIG },
       tokenRelayConfig: { ...DEFAULT_TOKEN_RELAY_CONFIG },
+      factoryRoiConfig: { ...DEFAULT_FACTORY_ROI_CONFIG },
       theme: legacy?.theme === 'light' ? 'light' : 'dark',
       uiMode: hashMode ?? 'wizard',
       particlesEnabled: legacy?.particlesEnabled ?? true,
@@ -123,6 +135,7 @@ function loadInitialState(): PersistedState {
     priceBook: {},
     workstationConfig: { ...DEFAULT_WORKSTATION_CONFIG },
     tokenRelayConfig: { ...DEFAULT_TOKEN_RELAY_CONFIG },
+    factoryRoiConfig: { ...DEFAULT_FACTORY_ROI_CONFIG },
     theme: 'dark', // Neural Obsidian default aesthetic
     uiMode: hashMode ?? 'wizard',
     particlesEnabled: !(
@@ -377,6 +390,20 @@ export function useAppStore() {
     }));
   }, []);
 
+  const updateFactoryRoiConfig = useCallback((patch: Partial<FactoryRoiConfig>) => {
+    setState((prev) => ({
+      ...prev,
+      factoryRoiConfig: { ...prev.factoryRoiConfig, ...patch },
+    }));
+  }, []);
+
+  const resetFactoryRoiConfig = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      factoryRoiConfig: { ...DEFAULT_FACTORY_ROI_CONFIG },
+    }));
+  }, []);
+
   const saveCustomModel = useCallback((model: ModelSpec) => {
     const clean: ModelSpec = { ...model, isCustom: true };
     setState((prev) => {
@@ -507,6 +534,7 @@ export function useAppStore() {
     priceBook: state.priceBook,
     workstationConfig: state.workstationConfig,
     tokenRelayConfig: state.tokenRelayConfig,
+    factoryRoiConfig: state.factoryRoiConfig,
     theme: state.theme,
     uiMode: state.uiMode,
     particlesEnabled: state.particlesEnabled,
@@ -517,6 +545,8 @@ export function useAppStore() {
     toggleAnimateFlow,
     updateWorkstationConfig,
     updateTokenRelayConfig,
+    updateFactoryRoiConfig,
+    resetFactoryRoiConfig,
     updateActiveInput,
     updatePriceOverride,
     updatePriceBookEntry,

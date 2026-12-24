@@ -85,7 +85,7 @@ function createLlmProxyPlugin(): Plugin {
 export default defineConfig({
   base: './',
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version || '1.4.0'),
+    __APP_VERSION__: JSON.stringify(pkg.version || '1.4.5'),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString().slice(0, 10)),
   },
   plugins: [react(), tailwindcss(), createLlmProxyPlugin()],

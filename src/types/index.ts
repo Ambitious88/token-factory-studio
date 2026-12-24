@@ -58,7 +58,7 @@ export type MainTab =
   | 'tco'
   | 'compare';
 export type ThemeMode = 'light' | 'dark';
-export type AppUiMode = 'wizard' | 'pro' | 'workstation' | 'token_relay' | 'models';
+export type AppUiMode = 'wizard' | 'pro' | 'workstation' | 'token_relay' | 'roi' | 'models';
 export type ModelCategory =
   | 'DeepSeek'
   | 'Qwen'
@@ -848,4 +848,69 @@ export interface TokenRelayConfig {
   modelNeed: TokenModelNeed;
   opsCapability: TokenOpsCapability;
   launchUrgency: TokenLaunchUrgency;
+}
+
+// === Token Factory ROI / Investment Return Analysis Engine ===
+export type RoiDepreciationMethod = 'straight_line' | 'double_declining' | 'sum_of_years';
+export type RoiRevenueMode = 'replace_cloud' | 'sell_tokens' | 'hybrid';
+
+export interface FactoryRoiConfig {
+  // Optional temporary manual CAPEX override when solution BOM has no prices yet (null = strictly use BOM prices)
+  manualCapexOverrideWan: number | null;
+  // One-time extra CAPEX items (万元)
+  facilityFitoutWan: number;
+  integrationFeeWan: number;
+  contingencyPct: number;
+
+  // Horizon & Depreciation / Salvage
+  horizonYears: number;
+  depreciationMethod: RoiDepreciationMethod;
+  gpuDepreciationYears: number | null; // null = sync with solution.input.depreciationYears
+  gpuSalvagePct: number;
+  infraDepreciationYears: number;
+  infraSalvagePct: number;
+  softwareAmortizationYears: number;
+  includeTerminalValue: boolean;
+
+  // Electricity & Cooling Power (null = sync with active solution)
+  electricityPriceRmb: number | null;
+  pueOverride: number | null;
+  touPriceFactor: number; // 峰谷分时电价折算系数 (e.g. 0.85~1.15)
+  idlePowerRatioPct: number; // GPU 空载待机功耗占典型满载功耗比例 (%)
+  operatingDaysPerYear: number;
+  operatingHoursPerDay: number | null; // null = sync with input.dutyCycleHoursPerDay
+  annualPowerEscalationPct: number;
+
+  // Other Annual OPEX
+  rackLeasePerRackMonthRmb: number; // IDC 机柜托管费 (元/柜·月), 自建填 0
+  annualBandwidthWan: number; // 专线/公网BGP/防DDoS带宽年费 (万元/年)
+  annualOmRatePct: number | null; // null = sync with input.annualOmRatePct
+  firstYearWarrantyFree: boolean; // 首年原厂质保免维保
+  annualSoftwareSubWan: number; // 调度/监控/商业模型软件年度订阅费 (万元/年)
+  opsHeadcount: number; // 专职运维人数
+  opsAnnualSalaryWan: number; // 人均年综合人力成本 (万元/人·年)
+  annualInsuranceAuditWan: number; // 设备保险/等保测评/合规审计费 (万元/年)
+  opexEscalationPct: number; // 除电费外其他 OPEX 年通胀率 (%)
+
+  // Output / Revenue / Business Model
+  revenueMode: RoiRevenueMode;
+  utilizationPct: number; // 目标稳态平均利用率 (%)
+  availabilityPct: number; // 系统有效可用率 SLA (%)
+  rampYear1Pct: number; // 第 1 年产能爬坡达成率 (%)
+  rampYear2Pct: number; // 第 2 年产能爬坡达成率 (%)
+  rampYear3PlusPct: number; // 第 3 年及以后达成率 (%)
+  selfUseSharePct: number; // hybrid 模式下内部自用占比 (%)
+  cloudBenchPriceOverride: number | null; // null = sync with input.cloudApiPricePerMTokens
+  sellUnitPriceRmb: number | null; // 对外售卖单价 (null = default 80% of cloud bench price)
+  sellThroughPct: number; // 对外售卖变现/实收率 (扣除免费额度/损耗折让 %)
+  annualApiPriceDecayPct: number; // 市场 API 单价年降幅压力测试 (%)
+  channelFeePct: number; // 渠道/支付/税金附加费率 (%)
+  badDebtPct: number; // 坏账/回款折损率 (%)
+  extraAnnualValueWan: number; // 附加年化收益（合规免险/专属实例/增值服务，万元/年）
+
+  // Financing & Tax
+  equityPct: number; // 自有资金比例 (%), 剩余为债务融资
+  interestRatePct: number; // 年化融资利率 (%)
+  discountRatePct: number; // 折现率 / WACC (%)
+  taxRatePct: number; // 企业所得税率 (%)
 }
