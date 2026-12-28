@@ -23,6 +23,18 @@ describe('Stage 2 & Stage 3 Effects Utilities (Prism Split, Region Ask, Rank Cha
     expect(four[0]).toBe(85);
     expect(four.reduce((a, b) => a + b, 0)).toBe(100);
     expect(four.every((v) => v >= 5)).toBe(true);
+
+    const six = rebalancePrismShares([25, 15, 15, 15, 15, 15], 2, 40, 5);
+    expect(six).toHaveLength(6);
+    expect(six[2]).toBe(40);
+    expect(six.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(six.every((v) => v >= 5)).toBe(true);
+
+    const ten = rebalancePrismShares([10, 10, 10, 10, 10, 10, 10, 10, 10, 10], 0, 35, 5);
+    expect(ten).toHaveLength(10);
+    expect(ten[0]).toBe(35);
+    expect(ten.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(ten.every((v) => v >= 5)).toBe(true);
   });
 
   it('resolves diagram marquee boxes to accurate subsystem names and local answers', () => {

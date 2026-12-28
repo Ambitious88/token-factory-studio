@@ -1,8 +1,8 @@
 import type { CalculatedSolution } from '../types';
 
 /**
- * Rebalances an array of integer percentages (2..4 items) so they ALWAYS sum to exactly 100%
- * when item `changedIndex` is dragged to `nextValue`, enforcing `minShare` on every beam.
+ * Rebalances an array of integer percentages (any count >= 2) so they ALWAYS sum to exactly 100%
+ * when item `changedIndex` is dragged to `nextValue`, enforcing an adaptive minimum floor per beam.
  */
 export function rebalancePrismShares(
   shares: number[],
@@ -15,8 +15,9 @@ export function rebalancePrismShares(
   if (n === 1) return [100];
   if (changedIndex < 0 || changedIndex >= n) return [...shares];
 
-  const maxForChanged = Math.max(minShare, 100 - minShare * (n - 1));
-  const clampedTarget = Math.round(Math.max(minShare, Math.min(maxForChanged, nextValue)));
+  const effectiveMin = Math.max(1, Math.min(minShare, Math.floor(100 / n)));
+  const maxForChanged = Math.max(effectiveMin, 100 - effectiveMin * (n - 1));
+  const clampedTarget = Math.round(Math.max(effectiveMin, Math.min(maxForChanged, nextValue)));
   const remainingTarget = 100 - clampedTarget;
 
   const otherIndices: number[] = [];
@@ -24,22 +25,22 @@ export function rebalancePrismShares(
     if (i !== changedIndex) otherIndices.push(i);
   }
 
-  const otherCurrentSum = otherIndices.reduce((s, idx) => s + Math.max(minShare, shares[idx]), 0);
-  const result = new Array<number>(n).fill(minShare);
+  const otherCurrentSum = otherIndices.reduce((s, idx) => s + Math.max(effectiveMin, shares[idx]), 0);
+  const result = new Array<number>(n).fill(effectiveMin);
   result[changedIndex] = clampedTarget;
 
   let assignedOthers = 0;
   for (let k = 0; k < otherIndices.length; k += 1) {
     const idx = otherIndices[k];
     if (k === otherIndices.length - 1) {
-      result[idx] = Math.max(minShare, remainingTarget - assignedOthers);
+      result[idx] = Math.max(effectiveMin, remainingTarget - assignedOthers);
     } else {
       const proportion =
         otherCurrentSum > 0
-          ? Math.max(minShare, shares[idx]) / otherCurrentSum
+          ? Math.max(effectiveMin, shares[idx]) / otherCurrentSum
           : 1 / otherIndices.length;
-      const maxAllowedHere = remainingTarget - assignedOthers - minShare * (otherIndices.length - 1 - k);
-      const val = Math.round(Math.max(minShare, Math.min(maxAllowedHere, remainingTarget * proportion)));
+      const maxAllowedHere = remainingTarget - assignedOthers - effectiveMin * (otherIndices.length - 1 - k);
+      const val = Math.round(Math.max(effectiveMin, Math.min(maxAllowedHere, remainingTarget * proportion)));
       result[idx] = val;
       assignedOthers += val;
     }
@@ -51,12 +52,12 @@ export function rebalancePrismShares(
     if (diff > 0) {
       result[idx] += diff;
       diff = 0;
-    } else if (result[idx] + diff >= minShare) {
+    } else if (result[idx] + diff >= effectiveMin) {
       result[idx] += diff;
       diff = 0;
     } else {
-      const reducible = result[idx] - minShare;
-      result[idx] = minShare;
+      const reducible = result[idx] - effectiveMin;
+      result[idx] = effectiveMin;
       diff += reducible;
     }
   }

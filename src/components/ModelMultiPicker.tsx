@@ -162,15 +162,31 @@ export function estimateModelWeightGB(m: ModelSpec, precision?: Precision): numb
   return Math.round((m.totalParamsB * bpp * 1.07 + extra) * 10) / 10;
 }
 
+const PRISM_BEAM_PALETTE = [
+  '#f59e0b',
+  '#3b82f6',
+  '#10b981',
+  '#8b5cf6',
+  '#ec4899',
+  '#06b6d4',
+  '#f97316',
+  '#6366f1',
+  '#14b8a6',
+  '#e11d48',
+  '#84cc16',
+  '#0ea5e9',
+];
+
 export function rebalanceSharesEvenly(
   additionalModels: SecondaryModelEntry[]
 ): SecondaryModelEntry[] {
   const count = additionalModels.length + 1;
   if (count <= 1) return [];
-  const base = Math.floor(100 / count);
+  const floorMin = Math.max(1, Math.min(5, Math.floor(100 / count)));
+  const base = Math.max(floorMin, Math.floor(100 / count));
   return additionalModels.map((entry, idx) => ({
     ...entry,
-    gpuSharePct: idx === additionalModels.length - 1 ? Math.max(5, Math.min(80, base)) : Math.max(5, base),
+    gpuSharePct: idx === additionalModels.length - 1 ? Math.max(floorMin, Math.min(80, base)) : base,
   }));
 }
 
@@ -361,7 +377,8 @@ export const ModelMultiPicker: React.FC<ModelMultiPickerProps> = React.memo(({
   }, [primaryModelId, primaryModel, primaryPrecision, additionalModels, modelMap]);
 
   const secondarySum = additionalModels.reduce((s, e) => s + e.gpuSharePct, 0);
-  const primaryShare = Math.max(5, 100 - secondarySum);
+  const minPrimaryFloor = Math.max(1, Math.min(5, Math.floor(100 / Math.max(1, activeEntries.length))));
+  const primaryShare = Math.max(minPrimaryFloor, 100 - secondarySum);
 
   return (
     <div className="space-y-3">
@@ -392,14 +409,14 @@ export const ModelMultiPicker: React.FC<ModelMultiPickerProps> = React.memo(({
           )}
         </div>
 
-        {/* Optical Prism Beam Split Allocator (when >= 2 models co-deployed) */}
+        {/* Optical Prism Beam Split Allocator (supports ALL co-deployed models without cap) */}
         {activeEntries.length >= 2 && (
           <div className="mb-2.5">
             <PrismSplitAllocator
               id="prism-model-gpu-split"
               title="多模型算力池棱镜分光分配器"
               inputLabel="100% 集群卡数"
-              items={activeEntries.slice(0, 4).map((item) => {
+              items={activeEntries.map((item, idx) => {
                 const m = item.model;
                 const mod = m ? getModality(m) : 'llm';
                 const meta = MODALITY_META[mod];
@@ -409,7 +426,9 @@ export const ModelMultiPicker: React.FC<ModelMultiPickerProps> = React.memo(({
                   id: item.key,
                   label: shortName,
                   sharePct: share,
-                  color: item.isPrimary ? '#f59e0b' : meta.dotColor,
+                  color: item.isPrimary
+                    ? '#f59e0b'
+                    : PRISM_BEAM_PALETTE[idx % PRISM_BEAM_PALETTE.length],
                   sublabel: item.isPrimary ? '主基准' : meta.shortLabel,
                 };
               })}

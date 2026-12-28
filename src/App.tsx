@@ -28,7 +28,6 @@ import {
   Server,
   Settings,
   SlidersHorizontal,
-  Sparkles,
   Sun,
   Trash2,
   TrendingUp,
@@ -1163,7 +1162,7 @@ export function App() {
               id="btn-open-tools-menu"
               onClick={() => setToolsMenuOpen((v) => !v)}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap"
-              title="更多工具：价格表、台账、版本更新、粒子与皮肤"
+              title="更多工具：价格表、台账、版本更新与皮肤"
             >
               {hasAvailableUpdate && (
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -1230,36 +1229,6 @@ export function App() {
                   <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
                   <button
                     type="button"
-                    onClick={() => {
-                      store.toggleParallax();
-                    }}
-                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Layers className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400" />
-                      <span>视差滚动</span>
-                    </span>
-                    <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
-                      {store.parallaxEnabled ? '已开启' : '已关闭'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      store.toggleParticles();
-                    }}
-                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Sparkles className="w-3.5 h-3.5 text-rose-500 dark:text-amber-400" />
-                      <span>粒子特效</span>
-                    </span>
-                    <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
-                      {store.particlesEnabled ? '已开启' : '已关闭'}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
                     onClick={(e) => {
                       setToolsMenuOpen(false);
                       handleToggleThemeWithRipple(e.currentTarget);
@@ -1288,50 +1257,6 @@ export function App() {
           >
             <span className={`w-1.5 h-1.5 rounded-full ${aiCloudReady ? 'bg-emerald-500' : 'bg-slate-400'}`} />
             <Settings className="w-3.5 h-3.5" />
-          </button>
-
-          <button
-            type="button"
-            id="btn-toggle-parallax"
-            onClick={store.toggleParallax}
-            className={`hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              store.parallaxEnabled
-                ? 'text-sky-600 dark:text-sky-300'
-                : 'text-slate-400 opacity-75'
-            }`}
-            title="开启/关闭多层视差滚动特效（滚动进度条、景深星轨与3D粒子联动）"
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                store.parallaxEnabled
-                  ? 'bg-sky-500 dark:bg-sky-400'
-                  : 'bg-slate-400'
-              }`}
-            />
-            <Layers className="w-3.5 h-3.5" />
-            <span>{store.parallaxEnabled ? '视差开' : '视差关'}</span>
-          </button>
-
-          <button
-            type="button"
-            id="btn-toggle-particles"
-            onClick={store.toggleParticles}
-            className={`hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              store.particlesEnabled
-                ? 'text-rose-600 dark:text-amber-300'
-                : 'text-slate-400 opacity-75'
-            }`}
-            title="开启/关闭神经网络粒子背景特效"
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                store.particlesEnabled
-                  ? 'bg-rose-500 dark:bg-amber-400'
-                  : 'bg-slate-400'
-              }`}
-            />
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{store.particlesEnabled ? '粒子开' : '粒子关'}</span>
           </button>
 
           {/* Global Spotlight Command Palette Trigger (Ctrl+K) */}
@@ -1684,8 +1609,6 @@ export function App() {
                 theme={theme}
                 animateFlow={store.animateFlow && uiMode === 'pro'}
                 onToggleAnimateFlow={store.toggleAnimateFlow}
-                particlesEnabled={store.particlesEnabled}
-                onToggleParticles={store.toggleParticles}
                 onNavigateTab={switchTab}
               />
             )}

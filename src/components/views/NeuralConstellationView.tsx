@@ -9,8 +9,6 @@ interface NeuralConstellationViewProps {
   theme: ThemeMode;
   animateFlow: boolean;
   onToggleAnimateFlow: () => void;
-  particlesEnabled?: boolean;
-  onToggleParticles?: () => void;
   onNavigateTab: (tab: MainTab) => void;
 }
 
@@ -35,8 +33,6 @@ export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = R
   theme,
   animateFlow,
   onToggleAnimateFlow,
-  particlesEnabled,
-  onToggleParticles,
   onNavigateTab,
 }) => {
   const { compute, network, storage, dcInfra, tco, diagnostics, input } = solution;
@@ -308,21 +304,6 @@ export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = R
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </>
-          )}
-          {onToggleParticles && (
-            <button
-              type="button"
-              onClick={onToggleParticles}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold cursor-pointer ${
-                particlesEnabled
-                  ? 'text-rose-500 dark:text-amber-300'
-                  : 'text-slate-400'
-              }`}
-              title="开启或关闭背景神经网络粒子特效"
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${particlesEnabled ? 'bg-rose-500 dark:bg-amber-400 animate-pulse' : 'bg-slate-400'}`} />
-              <span>{particlesEnabled ? '粒子开' : '粒子关'}</span>
-            </button>
           )}
           <button
             type="button"

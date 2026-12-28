@@ -99,8 +99,8 @@ function loadInitialState(): PersistedState {
             parsed.uiMode === 'models'
               ? parsed.uiMode
               : 'wizard'),
-          particlesEnabled: parsed.particlesEnabled ?? true,
-          parallaxEnabled: parsed.parallaxEnabled ?? true,
+          particlesEnabled: true,
+          parallaxEnabled: true,
           animateFlow: parsed.animateFlow ?? true,
         };
       }
@@ -122,7 +122,7 @@ function loadInitialState(): PersistedState {
       factoryRoiConfig: { ...DEFAULT_FACTORY_ROI_CONFIG },
       theme: legacy?.theme === 'light' ? 'light' : 'dark',
       uiMode: hashMode ?? 'wizard',
-      particlesEnabled: legacy?.particlesEnabled ?? true,
+      particlesEnabled: true,
       parallaxEnabled: true,
       animateFlow: legacy?.animateFlow ?? true,
     };
@@ -141,16 +141,8 @@ function loadInitialState(): PersistedState {
     factoryRoiConfig: { ...DEFAULT_FACTORY_ROI_CONFIG },
     theme: 'dark', // Neural Obsidian default aesthetic
     uiMode: hashMode ?? 'wizard',
-    particlesEnabled: !(
-      typeof window !== 'undefined' &&
-      (Boolean((window as unknown as { __TOKEN_FACTORY_DESKTOP__?: unknown }).__TOKEN_FACTORY_DESKTOP__) ||
-        /Electron/i.test(navigator.userAgent))
-    ),
-    parallaxEnabled: !(
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ),
+    particlesEnabled: true,
+    parallaxEnabled: true,
     animateFlow: true,
   };
 }
