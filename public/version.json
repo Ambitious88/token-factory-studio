@@ -1,6 +1,6 @@
 {
-  "version": "2.2.2",
-  "releaseDate": "2026-12-27",
+  "version": "2.3.0",
+  "releaseDate": "2026-12-28",
   "minSupportedVersion": "1.0.0",
   "releaseNotes": [
     "精简顶部导航栏、工具下拉菜单与全景星图浮动工具条：移除「视差开/关」与「粒子开/关」切换按钮，释放顶栏空间",
