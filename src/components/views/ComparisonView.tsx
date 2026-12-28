@@ -3,6 +3,7 @@ import { ArrowLeftRight } from 'lucide-react';
 import type { CalculatedSolution, SolutionInput } from '../../types';
 import { BUILTIN_TEMPLATES, createInputFromTemplate } from '../../data/templates';
 import { calculateSolution, type CatalogData } from '../../engine/calculator';
+import { BeforeAfterCurtain, RankChangeBoard, type RankBoardEntry } from '../ui/BeforeAfterComparison';
 
 interface ComparisonViewProps {
   currentSolution: CalculatedSolution;
@@ -50,6 +51,27 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
   }, [rightId, options, currentSolution, catalog, priceBook]);
 
   const showPricing = leftSol.tco.hasPricing || rightSol.tco.hasPricing;
+
+  const rankEntries = useMemo<RankBoardEntry[]>(() => {
+    const candidates = options.slice(0, 6);
+    return candidates.map((opt) => {
+      const sol =
+        opt.id === `proj:${currentSolution.input.id}`
+          ? currentSolution
+          : calculateSolution(opt.input, catalog, priceBook);
+      return {
+        id: opt.id,
+        name: sol.input.name,
+        ecosystem: sol.compute.server.ecosystem === 'Domestic' ? '国产信创' : 'NVIDIA',
+        gpus: sol.compute.totalGpus,
+        vramGB: sol.compute.totalVramGB,
+        dailyBillion: sol.compute.dailyTokensBillion,
+        powerKw: sol.dcInfra.totalItTypicalPowerKw,
+        capexWan: sol.tco.hasPricing ? sol.tco.capexWan : null,
+        unitCost: sol.tco.hasPricing ? sol.tco.costPerMillionTokensRmb : null,
+      };
+    });
+  }, [options, currentSolution, catalog, priceBook]);
 
   type Row = {
     group: string;
@@ -142,6 +164,16 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
           </label>
         </div>
       </div>
+
+      {/* Interactive Draggable Before/After Curtain Comparison */}
+      <BeforeAfterCurtain
+        leftSol={leftSol}
+        rightSol={rightSol}
+        showPricing={showPricing}
+      />
+
+      {/* Animated Multi-Solution Rank-Change Board */}
+      <RankChangeBoard entries={rankEntries} showPricing={showPricing} />
 
       {/* Visual Highlight Bars */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">

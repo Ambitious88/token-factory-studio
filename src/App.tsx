@@ -9,6 +9,7 @@ import {
   Box,
   Calculator,
   ChevronDown,
+  Command,
   Compass,
   Copy,
   Database,
@@ -23,6 +24,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Presentation,
   Server,
   Settings,
   SlidersHorizontal,
@@ -34,6 +36,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { CLOSED_SOURCE_MODELS } from './data/closedSourceModels';
 import { BUILTIN_TEMPLATES } from './data/templates';
 import {
   BUILTIN_AI_PROVIDERS,
@@ -77,7 +80,18 @@ import { RackElevationSvg } from './components/diagrams/RackElevationSvg';
 import { StorageDataflowSvg } from './components/diagrams/StorageDataflowSvg';
 import { ServerExplodedSvg } from './components/diagrams/ServerExplodedSvg';
 import { NeuralBackground } from './components/NeuralBackground';
+import { ParallaxBackdrop } from './components/ParallaxBackdrop';
 import { WorkspaceLoader } from './components/WorkspaceLoader';
+import { AuroraTiltCard, type AuroraAccent } from './components/ui/AuroraTiltCard';
+import { CommandPaletteModal } from './components/ui/CommandPaletteModal';
+import { DayNightThemeToggle } from './components/ui/DayNightThemeToggle';
+import { ElasticTabContainer } from './components/ui/ElasticTabs';
+import { HoldToConfirmButton } from './components/ui/HoldToConfirmButton';
+import { OdometerNumber } from './components/ui/OdometerNumber';
+import { PrivacyIrisToggle, PrivacyModeProvider } from './components/ui/PrivacyIris';
+import { ShortcutRevealHud } from './components/ui/ShortcutRevealHud';
+import { SpotlightTourOverlay, type TourStepDef } from './components/ui/SpotlightTourOverlay';
+import { runRippleThemeTransition, type CommandPaletteItem } from './utils/stage1Effects';
 import { AiSettingsModal } from './components/AiSettingsModal';
 import { UpdateToastBanner } from './components/UpdateToastBanner';
 import {
@@ -286,6 +300,63 @@ export function App() {
   }, [uiMode, wizardStep]);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [shortcutReveal, setShortcutReveal] = useState(false);
+  const [pendingModelId, setPendingModelId] = useState<string | null>(null);
+  const [privacyMode, setPrivacyMode] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+
+  const togglePrivacyMode = useCallback(() => {
+    setPrivacyMode((v) => !v);
+  }, []);
+
+  const tourSteps = useMemo<TourStepDef[]>(
+    () => [
+      {
+        id: 'tour-modes',
+        targetSelector: '#nav-top-modes',
+        title: '1. 六大专业工作台一键秒切',
+        desc: '覆盖极简向导、专业工作台、创作一体机、Token 算账、投入产出比（ROI）与 98+ 全量模型百科，内置弹性滑动胶囊与 Keep-Alive 瞬时切页。',
+        tip: '快捷键 Ctrl+1 ~ Ctrl+6 可直接切换对应工作台。',
+      },
+      {
+        id: 'tour-command',
+        targetSelector: '#btn-open-command-palette',
+        title: '2. 全局聚光命令面板（Ctrl+K）',
+        desc: '任意页面按 Ctrl+K 唤起聚光快搜，支持中文/英文混合检索，回车即可直达任意视图、经典模板、高频操作或 98 款模型详情页。',
+        tip: '长按 Ctrl 键 0.4 秒可浮现全站键帽提示。',
+      },
+      {
+        id: 'tour-privacy',
+        targetSelector: '#btn-toggle-privacy-iris',
+        title: '3. 六叶光圈「投屏脱敏」防泄密',
+        desc: '面对客户投屏讲方案时一键闭合机械光圈，自动遮蔽内部中转毛利、上游底价、CAPEX 投资底价与 ROI 净利润；悬停光圈可开缝仅供演讲者窥看。',
+        tip: '快捷键 Ctrl+Shift+P 随时开启或关闭脱敏。',
+      },
+      {
+        id: 'tour-theme',
+        targetSelector: '#btn-theme-ripple-toggle',
+        title: '4. 圆形涟漪双皮肤切换',
+        desc: '大屏汇报用「神经暗夜」，PPT 截图与打印用「商务白纸」，点击按钮触发全页圆形光波扩散转场。',
+        tip: '快捷键 Ctrl+Shift+L 一键涟漪换肤。',
+      },
+      {
+        id: 'tour-export',
+        targetSelector: '#btn-open-export-modal',
+        title: '5. 一键交付 10 章 Word / 定制模板 PPT',
+        desc: '支持拖拽上传企业 .pptx 模板自动提取配色、底图与 Logo，一键生成完整汇报 PPTX、10 章 Word 技术方案书（.docx）与 Excel 清单。',
+        tip: '快捷键 Ctrl+E 快速打开导出弹窗；在架构图页可按住 Alt 开启光学放大镜或点击「圈选提问」向 AI 诊查局部架构。',
+      },
+    ],
+    []
+  );
+
+  const handleToggleThemeWithRipple = useCallback(
+    (originEl?: HTMLElement | null) => {
+      runRippleThemeTransition(toggleTheme, originEl);
+    },
+    [toggleTheme]
+  );
   const [isPrinting, setIsPrinting] = useState(false);
   const [pptTemplate, setPptTemplate] = useState<PptTemplateProfile | null>(loadSavedPptTemplate);
   const [pptTemplateOptions, setPptTemplateOptions] = useState<PptTemplateApplyOptions>(
@@ -551,6 +622,190 @@ export function App() {
     e.target.value = '';
   };
 
+  // Global keyboard shortcuts (Ctrl+K, Ctrl+1~6, Ctrl+E, Ctrl+Shift+L) + Hold-Ctrl Shortcut Reveal
+  useEffect(() => {
+    let holdTimer = 0;
+    let comboUsed = false;
+
+    const clearReveal = () => {
+      if (holdTimer) {
+        window.clearTimeout(holdTimer);
+        holdTimer = 0;
+      }
+      setShortcutReveal(false);
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inEditable =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      const mod = e.ctrlKey || e.metaKey;
+
+      if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        comboUsed = true;
+        clearReveal();
+        setCommandOpen((v) => !v);
+        return;
+      }
+
+      if (mod && !inEditable) {
+        const lower = e.key.toLowerCase();
+        if (lower === 'e') {
+          e.preventDefault();
+          comboUsed = true;
+          clearReveal();
+          setExportOpen(true);
+          return;
+        }
+        if (e.shiftKey && lower === 'l') {
+          e.preventDefault();
+          comboUsed = true;
+          clearReveal();
+          handleToggleThemeWithRipple(document.getElementById('btn-theme-ripple-toggle'));
+          return;
+        }
+        if (e.shiftKey && lower === 'p') {
+          e.preventDefault();
+          comboUsed = true;
+          clearReveal();
+          togglePrivacyMode();
+          return;
+        }
+        const modeMap: Record<string, AppUiMode> = {
+          '1': 'wizard',
+          '2': 'pro',
+          '3': 'workstation',
+          '4': 'token_relay',
+          '5': 'roi',
+          '6': 'models',
+        };
+        if (modeMap[e.key]) {
+          e.preventDefault();
+          comboUsed = true;
+          clearReveal();
+          switchUiMode(modeMap[e.key]);
+          return;
+        }
+      }
+
+      if ((e.key === 'Control' || e.key === 'Meta') && !e.repeat && !inEditable) {
+        comboUsed = false;
+        if (holdTimer) window.clearTimeout(holdTimer);
+        holdTimer = window.setTimeout(() => {
+          if (!comboUsed) setShortcutReveal(true);
+        }, 380);
+      } else if (mod) {
+        comboUsed = true;
+        clearReveal();
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Control' || e.key === 'Meta') {
+        clearReveal();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', clearReveal);
+    return () => {
+      clearReveal();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', clearReveal);
+    };
+  }, [handleToggleThemeWithRipple, switchUiMode, togglePrivacyMode]);
+
+  const commandPaletteItems = useMemo<CommandPaletteItem[]>(() => {
+    const workspaces: CommandPaletteItem[] = [
+      { id: 'cmd-ws-wizard', category: 'workspace', categoryLabel: '工作台', title: '极简向导（4步出方案）', subtitle: 'AI 业务顾问 + 极简 4 步快速出方案', keywords: 'wizard xiangdao 向导 引导', shortcut: 'Ctrl+1', run: () => switchUiMode('wizard') },
+      { id: 'cmd-ws-pro', category: 'workspace', categoryLabel: '工作台', title: '专业工作台（9大视图）', subtitle: '全参数精细调优、架构图、BOM 与 TCO', keywords: 'pro zhuanye 专业 工作台 架构', shortcut: 'Ctrl+2', run: () => switchUiMode('pro') },
+      { id: 'cmd-ws-workstation', category: 'workspace', categoryLabel: '工作台', title: '创作一体机工作站配置器', subtitle: 'MiniMax H3 · ComfyUI 本地视频渲染测算', keywords: 'workstation 5090 6000 h3 一体机 视频', shortcut: 'Ctrl+3', run: () => switchUiMode('workstation') },
+      { id: 'cmd-ws-relay', category: 'workspace', categoryLabel: '工作台', title: 'Token 算账（云端 / 中转 / 本地）', subtitle: '月账单对比、36-60月支出曲线与决策器', keywords: 'token relay api 算账 中转 账单', shortcut: 'Ctrl+4', run: () => switchUiMode('token_relay') },
+      { id: 'cmd-ws-roi', category: 'workspace', categoryLabel: '工作台', title: 'Token 工厂投入产出比 (ROI)', subtitle: '折旧法、电费/PUE、NPV/IRR 与敏感性矩阵', keywords: 'roi npv irr 财务 投入产出 回本', shortcut: 'Ctrl+5', run: () => switchUiMode('roi') },
+      { id: 'cmd-ws-models', category: 'workspace', categoryLabel: '工作台', title: '全量模型百科（98+ 款）', subtitle: '开源/闭源对比、筛选预知预览与一键选型', keywords: 'models baike 模型 百科 开源 闭源', shortcut: 'Ctrl+6', run: () => switchUiMode('models') },
+    ];
+
+    const proViews: CommandPaletteItem[] = TABS.map((t) => ({
+      id: `cmd-tab-${t.id}`,
+      category: 'pro_view',
+      categoryLabel: '专业视图',
+      title: `专业工作台 · ${t.label} (${t.en})`,
+      subtitle: '直达专业工作台对应工程视图',
+      keywords: `${t.label} ${t.en} pro view`,
+      run: () => {
+        switchUiMode('pro');
+        switchTab(t.id);
+      },
+    }));
+
+    const actions: CommandPaletteItem[] = [
+      { id: 'cmd-act-export', category: 'action', categoryLabel: '高频操作', title: '导出方案交付物（Word / PPTX / Excel / PDF）', subtitle: '支持企业 PPT 模板定制与 10 章 Word 技术方案书', keywords: 'export word docx ppt pptx excel pdf 导出', shortcut: 'Ctrl+E', run: () => setExportOpen(true) },
+      { id: 'cmd-act-price', category: 'action', categoryLabel: '高频操作', title: '打开价格表（手动录入 / 拖拽导入 Excel）', subtitle: '维护硬件与软件单价，驱动 TCO 与 ROI 测算', keywords: 'price bom excel 价格 报价 成本', run: () => setPriceBookOpen(true) },
+      { id: 'cmd-act-theme', category: 'action', categoryLabel: '高频操作', title: theme === 'dark' ? '切换为商务白纸皮肤（圆形涟漪）' : '切换为神经暗夜皮肤（圆形涟漪）', subtitle: '圆形光波扩散换肤，白纸适合 PPT 直贴、暗夜适合大屏汇报', keywords: 'theme dark light skin 主题 皮肤 白纸 深色', shortcut: 'Ctrl+Shift+L', run: () => handleToggleThemeWithRipple(document.getElementById('btn-theme-ripple-toggle')) },
+      { id: 'cmd-act-ai', category: 'action', categoryLabel: '高频操作', title: '打开 AI 架构师助手', subtitle: '白话描述需求，自动生成并审阅配置变更', keywords: 'ai agent chat 助手 顾问 智能体', run: () => { if (uiMode === 'pro') setAiDrawerOpen(true); else { switchUiMode('wizard'); setWizardStep(1); } } },
+      { id: 'cmd-act-ai-settings', category: 'action', categoryLabel: '高频操作', title: '配置大模型 API 供应商设置', subtitle: '设置 URL / API Key / Model ID 与本地防跨域代理', keywords: 'settings api key llm 设置 供应商', run: () => setAiSettingsOpen(true) },
+      { id: 'cmd-act-history', category: 'action', categoryLabel: '高频操作', title: '查看导出历史台账', subtitle: '查阅历史导出记录并还原方案快照', keywords: 'history record 历史 台账 快照', run: () => setExportHistoryOpen(true) },
+      { id: 'cmd-act-privacy', category: 'action', categoryLabel: '演示神器', title: privacyMode ? '关闭「投屏脱敏」光圈遮蔽' : '开启「投屏脱敏」六叶机械光圈', subtitle: '一键遮蔽内部毛利、上游底价与敏感财务数据，悬停可开缝窥看', keywords: 'privacy iris mask 脱敏 隐私 光圈 投屏 保密', shortcut: 'Ctrl+Shift+P', run: togglePrivacyMode },
+      { id: 'cmd-act-tour', category: 'action', categoryLabel: '演示神器', title: '启动「舞台追光」交互式演示导览', subtitle: '适合课程教学与客户汇报的分步高亮追光导览', keywords: 'tour spotlight guide 导览 演示 追光 教学', run: () => setTourOpen(true) },
+      { id: 'cmd-act-parallax', category: 'action', categoryLabel: '高频操作', title: store.parallaxEnabled ? '关闭页面背景视差特效' : '开启页面背景视差特效', subtitle: '切换顶部景深星轨与视差背景联动', keywords: 'parallax 视差 动效', run: () => store.toggleParallax() },
+      { id: 'cmd-act-particles', category: 'action', categoryLabel: '高频操作', title: store.particlesEnabled ? '关闭神经网络粒子背景' : '开启神经网络粒子背景', subtitle: '切换画布背景粒子动画以兼顾省电或观感', keywords: 'particles 粒子 动画', run: () => store.toggleParticles() },
+    ];
+
+    const templates: CommandPaletteItem[] = BUILTIN_TEMPLATES.map((tpl) => ({
+      id: `cmd-tpl-${tpl.id}`,
+      category: 'template',
+      categoryLabel: '参考模板',
+      title: `新建方案：${tpl.name}`,
+      subtitle: tpl.summary,
+      badge: tpl.tag,
+      keywords: `template 模板 ${tpl.name} ${tpl.tag} ${tpl.ecosystem}`,
+      run: () => {
+        store.createFromTemplate(tpl);
+        setRackPage(0);
+      },
+    }));
+
+    const seenModels = new Set<string>();
+    const allModels = [...catalog.models, ...CLOSED_SOURCE_MODELS].filter((m) => {
+      if (seenModels.has(m.id)) return false;
+      seenModels.add(m.id);
+      return true;
+    });
+    const modelItems: CommandPaletteItem[] = allModels.map((m) => ({
+      id: `cmd-model-${m.id}`,
+      category: 'model',
+      categoryLabel: '模型百科',
+      title: m.name.split('(')[0].trim(),
+      subtitle: `${m.vendor} · ${m.isClosedSource ? '闭源 API' : `${m.totalParamsB}B · ${m.defaultPrecision}`}`,
+      badge: m.isClosedSource ? '闭源' : m.modality ?? 'LLM',
+      keywords: `${m.name} ${m.vendor} ${m.category ?? ''} ${m.description} ${m.modality ?? ''}`,
+      run: () => {
+        setPendingModelId(m.id);
+        switchUiMode('models');
+      },
+    }));
+
+    return [...workspaces, ...proViews, ...actions, ...templates, ...modelItems];
+  }, [
+    catalog.models,
+    handleToggleThemeWithRipple,
+    privacyMode,
+    store,
+    switchTab,
+    switchUiMode,
+    theme,
+    togglePrivacyMode,
+    uiMode,
+  ]);
+
   const errCount = solution.diagnostics.filter((d) => d.level === 'error').length;
   const warnCount = solution.diagnostics.filter((d) => d.level === 'warn').length;
   const hasAvailableUpdate =
@@ -559,8 +814,16 @@ export function App() {
     (isPreviewUpdate || skippedVersion !== updateResult.remote?.version);
 
   return (
+    <PrivacyModeProvider privacyMode={privacyMode} onToggle={togglePrivacyMode}>
     <div className="relative h-screen flex flex-col bg-transparent text-slate-900 dark:text-slate-100 overflow-hidden">
-      {/* Living Neural Particle Mesh Background */}
+      {/* Multi-Layer GPU Parallax Scrolling Backdrop & Top Scroll Progress Beam */}
+      <ParallaxBackdrop
+        enabled={store.parallaxEnabled}
+        theme={theme}
+        resetKey={`${uiMode}:${activeTab}:${wizardStep}`}
+      />
+
+      {/* Living Neural Particle Mesh Background (synced with 3D scroll parallax) */}
       <NeuralBackground enabled={store.particlesEnabled} theme={theme} />
 
       {/* Top Studio Header (XUAN / NEURAL inspired minimal floating bar) */}
@@ -595,102 +858,143 @@ export function App() {
 
           <div className="h-5 w-px bg-slate-300/60 dark:bg-white/10 hidden sm:block" />
 
-          {/* Top UI Mode Switcher (6 modes) */}
-          <div className="flex items-center p-0.5 rounded-full neu-capsule text-[11px] font-semibold shrink min-w-0 overflow-x-auto">
+          {/* Top UI Mode Switcher (6 modes with Elastic Sliding Pill) */}
+          <div id="nav-top-modes" className="shrink min-w-0">
+          <ElasticTabContainer
+            activeKey={uiMode}
+            className="flex items-center p-0.5 rounded-full neu-capsule text-[11px] font-semibold overflow-x-auto"
+          >
             <button
               type="button"
               id="btn-mode-wizard"
+              data-elastic-key="wizard"
               onClick={() => switchUiMode('wizard')}
-              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+              className={`relative z-10 flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
                 uiMode === 'wizard'
-                  ? 'neu-pill-active text-slate-900 dark:text-amber-300'
+                  ? 'text-slate-900 dark:text-amber-300 font-bold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="极简多页向导（小白友好 · 4步出方案）"
             >
               <Compass className="w-3 h-3 shrink-0" />
               <span>极简向导</span>
+              {shortcutReveal && (
+                <kbd className="ml-0.5 px-1 rounded bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-mono text-[9px] font-bold leading-tight">
+                  1
+                </kbd>
+              )}
             </button>
             <button
               type="button"
               id="btn-mode-pro"
+              data-elastic-key="pro"
               onMouseEnter={() => preloadMode('pro')}
               onFocus={() => preloadMode('pro')}
               onClick={() => switchUiMode('pro')}
-              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+              className={`relative z-10 flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
                 uiMode === 'pro'
-                  ? 'neu-pill-active text-slate-900 dark:text-amber-300'
+                  ? 'text-slate-900 dark:text-amber-300 font-bold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="完整专业工作台（全参数精调与 9 大专业视图）"
             >
               <SlidersHorizontal className="w-3 h-3 shrink-0" />
               <span>专业工作台</span>
+              {shortcutReveal && (
+                <kbd className="ml-0.5 px-1 rounded bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-mono text-[9px] font-bold leading-tight">
+                  2
+                </kbd>
+              )}
             </button>
             <button
               type="button"
               id="btn-mode-workstation"
+              data-elastic-key="workstation"
               onMouseEnter={() => preloadMode('workstation')}
               onFocus={() => preloadMode('workstation')}
               onClick={() => switchUiMode('workstation')}
-              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+              className={`relative z-10 flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
                 uiMode === 'workstation'
-                  ? 'neu-pill-active text-slate-900 dark:text-amber-300'
+                  ? 'text-slate-900 dark:text-amber-300 font-bold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="创作一体机工作站硬件配置器（MiniMax H3 · ComfyUI）"
             >
               <Box className="w-3 h-3 shrink-0" />
               <span>创作一体机</span>
+              {shortcutReveal && (
+                <kbd className="ml-0.5 px-1 rounded bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-mono text-[9px] font-bold leading-tight">
+                  3
+                </kbd>
+              )}
             </button>
             <button
               type="button"
               id="btn-mode-token-relay"
+              data-elastic-key="token_relay"
               onMouseEnter={() => preloadMode('token_relay')}
               onFocus={() => preloadMode('token_relay')}
               onClick={() => switchUiMode('token_relay')}
-              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+              className={`relative z-10 flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
                 uiMode === 'token_relay'
-                  ? 'neu-pill-active text-slate-900 dark:text-amber-300'
+                  ? 'text-slate-900 dark:text-amber-300 font-bold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="中转 Token 用量评估、三方账单对比与本地/云端决策器"
             >
               <Calculator className="w-3 h-3 shrink-0" />
               <span>Token 算账</span>
+              {shortcutReveal && (
+                <kbd className="ml-0.5 px-1 rounded bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-mono text-[9px] font-bold leading-tight">
+                  4
+                </kbd>
+              )}
             </button>
             <button
               type="button"
               id="btn-mode-roi"
+              data-elastic-key="roi"
               onMouseEnter={() => preloadMode('roi')}
               onFocus={() => preloadMode('roi')}
               onClick={() => switchUiMode('roi')}
-              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+              className={`relative z-10 flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
                 uiMode === 'roi'
-                  ? 'neu-pill-active text-slate-900 dark:text-amber-300'
+                  ? 'text-slate-900 dark:text-amber-300 font-bold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="Token 工厂投入产出比测算（联动当前方案与价格表，含折旧率/电费/OPEX/NPV/IRR/敏感性矩阵）"
             >
               <TrendingUp className="w-3 h-3 shrink-0" />
               <span>投入产出比</span>
+              {shortcutReveal && (
+                <kbd className="ml-0.5 px-1 rounded bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-mono text-[9px] font-bold leading-tight">
+                  5
+                </kbd>
+              )}
             </button>
             <button
               type="button"
               id="btn-mode-models"
+              data-elastic-key="models"
               onMouseEnter={() => preloadMode('models')}
               onFocus={() => preloadMode('models')}
               onClick={() => switchUiMode('models')}
-              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+              className={`relative z-10 flex items-center gap-1 px-2 2xl:px-2.5 py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
                 uiMode === 'models'
-                  ? 'neu-pill-active text-slate-900 dark:text-amber-300'
+                  ? 'text-slate-900 dark:text-amber-300 font-bold'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="全量模型百科（圆角卡片列表、完整能力与场景详情、模型库热更新）"
             >
               <BookOpen className="w-3 h-3 shrink-0" />
               <span>模型百科</span>
+              {shortcutReveal && (
+                <kbd className="ml-0.5 px-1 rounded bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-mono text-[9px] font-bold leading-tight">
+                  6
+                </kbd>
+              )}
             </button>
+          </ElasticTabContainer>
           </div>
 
           {/* Project & Template Switcher */}
@@ -750,13 +1054,15 @@ export function App() {
                           <div className="text-[10px] font-normal text-slate-500 truncate">{p.customerName}</div>
                         </button>
                         {store.projects.length > 1 && (
-                          <button
-                            onClick={() => store.deleteProject(p.id)}
-                            className="p-1 text-slate-400 hover:text-rose-500 ml-1"
-                            title="删除方案"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <HoldToConfirmButton
+                            iconOnly
+                            tone="danger"
+                            durationMs={680}
+                            icon={<Trash2 className="w-3.5 h-3.5" />}
+                            onConfirm={() => store.deleteProject(p.id)}
+                            className="p-1.5 rounded-md text-slate-400 hover:text-rose-500 ml-1 cursor-pointer"
+                            title="长按 0.7 秒删除此方案（松手取消）"
+                          />
                         )}
                       </div>
                     ))}
@@ -925,6 +1231,21 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => {
+                      store.toggleParallax();
+                    }}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Layers className="w-3.5 h-3.5 text-sky-500 dark:text-sky-400" />
+                      <span>视差滚动</span>
+                    </span>
+                    <span className="text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                      {store.parallaxEnabled ? '已开启' : '已关闭'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       store.toggleParticles();
                     }}
                     className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
@@ -939,7 +1260,10 @@ export function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={toggleTheme}
+                    onClick={(e) => {
+                      setToolsMenuOpen(false);
+                      handleToggleThemeWithRipple(e.currentTarget);
+                    }}
                     className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
                     <span className="flex items-center gap-2">
@@ -968,6 +1292,28 @@ export function App() {
 
           <button
             type="button"
+            id="btn-toggle-parallax"
+            onClick={store.toggleParallax}
+            className={`hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              store.parallaxEnabled
+                ? 'text-sky-600 dark:text-sky-300'
+                : 'text-slate-400 opacity-75'
+            }`}
+            title="开启/关闭多层视差滚动特效（滚动进度条、景深星轨与3D粒子联动）"
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                store.parallaxEnabled
+                  ? 'bg-sky-500 dark:bg-sky-400'
+                  : 'bg-slate-400'
+              }`}
+            />
+            <Layers className="w-3.5 h-3.5" />
+            <span>{store.parallaxEnabled ? '视差开' : '视差关'}</span>
+          </button>
+
+          <button
+            type="button"
             id="btn-toggle-particles"
             onClick={store.toggleParticles}
             className={`hidden 2xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
@@ -988,39 +1334,45 @@ export function App() {
             <span>{store.particlesEnabled ? '粒子开' : '粒子关'}</span>
           </button>
 
-          {/* Dual Skin Switcher Pill (inline on 2xl+) */}
-          <div className="hidden 2xl:flex items-center p-0.5 rounded-full neu-capsule text-[11px] font-semibold">
-            <button
-              type="button"
-              onClick={() => {
-                if (theme !== 'dark') toggleTheme();
-              }}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap ${
-                theme === 'dark'
-                  ? 'bg-white/15 text-amber-300 shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="神经暗色皮肤 (Dark)"
-            >
-              <Moon className="w-3 h-3" />
-              <span>深色</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (theme !== 'light') toggleTheme();
-              }}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-full transition-all cursor-pointer whitespace-nowrap ${
-                theme === 'light'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-              title="白纸新拟物皮肤 (Paper / PPT直贴)"
-            >
-              <Sun className="w-3 h-3" />
-              <span>白纸</span>
-            </button>
-          </div>
+          {/* Global Spotlight Command Palette Trigger (Ctrl+K) */}
+          <button
+            type="button"
+            id="btn-open-command-palette"
+            onClick={() => setCommandOpen(true)}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-amber-400/60 transition cursor-pointer whitespace-nowrap shrink-0"
+            title="打开全局聚光命令面板（Ctrl+K：秒切视图、直达 98 款模型、一键导出与换肤）"
+          >
+            <Command className="w-3.5 h-3.5 text-rose-500 dark:text-amber-400 shrink-0" />
+            <span className="hidden xl:inline text-slate-500 dark:text-slate-400">快搜</span>
+            <kbd className="px-1.5 py-0.2 rounded bg-slate-200/80 dark:bg-white/10 font-mono text-[9.5px] font-bold text-slate-700 dark:text-amber-200">
+              Ctrl K
+            </kbd>
+          </button>
+
+          {/* Six-Blade Privacy Iris Toggle (Screen-Sharing Mask) */}
+          <PrivacyIrisToggle
+            active={privacyMode}
+            onToggle={togglePrivacyMode}
+            shortcutHint={shortcutReveal}
+          />
+
+          {/* Interactive Stage Spotlight Guided Tour Trigger */}
+          <button
+            type="button"
+            id="btn-open-spotlight-tour"
+            onClick={() => setTourOpen(true)}
+            className="hidden xl:flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-300 cursor-pointer whitespace-nowrap shrink-0"
+            title="开启舞台追光演示导览（适合课程讲解与客户演示）"
+          >
+            <Presentation className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            <span>导览</span>
+          </button>
+
+          {/* Celestial Day-Night Morphing Switch with Circular Ripple Theme Transition */}
+          <DayNightThemeToggle
+            theme={theme}
+            onToggleWithOrigin={(originEl) => handleToggleThemeWithRipple(originEl)}
+          />
 
           <button
             type="button"
@@ -1030,6 +1382,11 @@ export function App() {
           >
             <Download className="w-3.5 h-3.5" />
             <span>导出方案</span>
+            {shortcutReveal && (
+              <kbd className="px-1 rounded bg-black/25 dark:bg-slate-900/20 font-mono text-[9px] font-bold">
+                E
+              </kbd>
+            )}
           </button>
         </div>
       </header>
@@ -1064,6 +1421,8 @@ export function App() {
               onUpdateSolution={store.updateActiveInput}
               onNavigateToDesign={navigateToDesign}
               onNavigateToTokenRelay={openTokenRelayMode}
+              externalSelectedModelId={pendingModelId}
+              onConsumeExternalModel={() => setPendingModelId(null)}
               onOpenCustomCatalogModal={openCatalogModal}
               onImportCatalogPatch={store.importCatalogPatch}
             />
@@ -1182,9 +1541,13 @@ export function App() {
         <main className="relative z-10 flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           {/* Sculpted Floating Bilingual Capsule Nav + Optional KPI Ribbon */}
           <div className="no-print shrink-0 px-4 pt-3 pb-2 space-y-2.5">
-            {/* Centered Bilingual Floating Capsule Navigation */}
+            {/* Centered Bilingual Floating Capsule Navigation (Elastic Sliding Pill) */}
             <div className="flex justify-center overflow-x-auto pb-0.5">
-              <nav className="inline-flex items-center gap-0.5 p-1 rounded-full neu-capsule">
+              <ElasticTabContainer
+                as="nav"
+                activeKey={activeTab}
+                className="inline-flex items-center gap-0.5 p-1 rounded-full neu-capsule"
+              >
                 {TABS.map((t) => {
                   const Icon = t.icon;
                   const active = activeTab === t.id;
@@ -1192,11 +1555,12 @@ export function App() {
                     <button
                       key={t.id}
                       type="button"
+                      data-elastic-key={t.id}
                       onMouseEnter={() => preloadTab(t.id)}
                       onClick={() => switchTab(t.id)}
-                      className={`relative flex items-center gap-1 px-2.5 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer ${
+                      className={`relative z-10 flex items-center gap-1 px-2.5 py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
                         active
-                          ? 'neu-pill-active font-bold'
+                          ? 'font-bold text-slate-900 dark:text-white'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -1219,7 +1583,7 @@ export function App() {
                     </button>
                   );
                 })}
-              </nav>
+              </ElasticTabContainer>
             </div>
 
             {/* Live KPI Ribbon (shown on technical views; hides price cards when no prices are entered) */}
@@ -1275,22 +1639,29 @@ export function App() {
                         },
                       ]
                     : []),
-                ].map((k, i) => (
-                  <div
-                    key={i}
-                    className="neural-card rounded-xl px-3 py-2"
-                  >
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">{k.lbl}</div>
-                    <div className={`text-sm font-bold font-mono truncate ${k.accent}`}>{k.val}</div>
-                    <div className="text-[10px] text-slate-400 font-mono truncate">{k.sub}</div>
-                  </div>
-                ))}
+                ].map((k, i) => {
+                  const accents: AuroraAccent[] = ['blue', 'emerald', 'blue', 'indigo', 'amber', 'rose'];
+                  return (
+                    <AuroraTiltCard
+                      key={i}
+                      accent={accents[i % accents.length]}
+                      maxTiltDeg={3.8}
+                      className="neural-card rounded-xl px-3 py-2"
+                    >
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">{k.lbl}</div>
+                      <div className={`text-sm font-bold font-mono truncate ${k.accent}`}>
+                        <OdometerNumber value={k.val} />
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-mono truncate">{k.sub}</div>
+                    </AuroraTiltCard>
+                  );
+                })}
               </div>
             )}
           </div>
 
           {/* Active Stage Body (isolated Suspense so sidebar & tab bar stay mounted while switching tabs) */}
-          <div className="no-print flex-1 min-h-0 overflow-y-auto px-4 pb-4 pt-1">
+          <div data-parallax-scroller className="no-print flex-1 min-h-0 overflow-y-auto px-4 pb-4 pt-1">
             {!mountedProTabs[activeTab] ? (
               <WorkspaceLoader
                 compact
@@ -1321,6 +1692,8 @@ export function App() {
             {activeTab === 'overall' && (
               <DiagramViewport
                 title="View 1 · Token工厂总体分层逻辑架构图"
+                solution={solution}
+                aiSettings={aiSettings}
                 filePrefix={`${activeInput.name}_总体架构图`}
                 theme={theme}
                 onToggleTheme={toggleTheme}
@@ -1342,6 +1715,8 @@ export function App() {
             {activeTab === 'network' && (
               <DiagramViewport
                 title="View 2 · 多平面高速组网拓扑图"
+                solution={solution}
+                aiSettings={aiSettings}
                 filePrefix={`${activeInput.name}_组网拓扑图`}
                 theme={theme}
                 onToggleTheme={toggleTheme}
@@ -1391,6 +1766,8 @@ export function App() {
             {activeTab === 'rack' && (
               <DiagramViewport
                 title="View 3 · 服务器机柜 U 位布局与功耗视图"
+                solution={solution}
+                aiSettings={aiSettings}
                 filePrefix={`${activeInput.name}_机柜U位布局图`}
                 theme={theme}
                 onToggleTheme={toggleTheme}
@@ -1452,6 +1829,8 @@ export function App() {
             {activeTab === 'storage' && (
               <DiagramViewport
                 title="View 4 · 分级存储架构与数据流视图"
+                solution={solution}
+                aiSettings={aiSettings}
                 filePrefix={`${activeInput.name}_存储数据流图`}
                 theme={theme}
                 onToggleTheme={toggleTheme}
@@ -1473,6 +1852,7 @@ export function App() {
             {activeTab === 'exploded' && (
               <ServerExplodedView
                 solution={solution}
+                aiSettings={aiSettings}
                 theme={theme}
                 onToggleTheme={toggleTheme}
                 animateFlow={store.animateFlow && uiMode === 'pro'}
@@ -1722,12 +2102,31 @@ export function App() {
                 catalog={catalog}
                 currentInput={activeInput}
                 onApplyRecommendation={handleApplyAiRecommendation}
+                onUndoApply={(prevSnap) => store.updateActiveInput(prevSnap)}
               />
             </div>
           </div>
         </div>
       )}
+
+      {/* Global Spotlight Command Palette (Ctrl+K) */}
+      <CommandPaletteModal
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        items={commandPaletteItems}
+      />
+
+      {/* Hold-Ctrl Floating Shortcut Reveal HUD */}
+      <ShortcutRevealHud visible={shortcutReveal && !commandOpen && !tourOpen} />
+
+      {/* Interactive Stage Spotlight Guided Tour */}
+      <SpotlightTourOverlay
+        open={tourOpen}
+        steps={tourSteps}
+        onClose={() => setTourOpen(false)}
+      />
     </div>
+    </PrivacyModeProvider>
   );
 }
 

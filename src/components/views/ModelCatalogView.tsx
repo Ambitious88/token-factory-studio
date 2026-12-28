@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,6 +12,8 @@ import {
   Cpu,
   Download,
   Layers,
+  LayoutGrid,
+  List,
   Lock,
   Plus,
   RefreshCw,
@@ -32,6 +34,7 @@ import {
   rebalanceSharesEvenly,
   type PickerTabId,
 } from '../ModelMultiPicker';
+import { findSimilarModelSuggestions } from '../../utils/uiMicroMath';
 
 interface ModelCatalogViewProps {
   models: ModelSpec[];
@@ -42,6 +45,8 @@ interface ModelCatalogViewProps {
   onUpdateSolution: (patch: Partial<SolutionInput>) => void;
   onNavigateToDesign: (mode: 'wizard' | 'pro') => void;
   onNavigateToTokenRelay?: () => void;
+  externalSelectedModelId?: string | null;
+  onConsumeExternalModel?: () => void;
   onOpenCustomCatalogModal: () => void;
   onImportCatalogPatch: (
     models: ModelSpec[],
@@ -61,6 +66,8 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
   onUpdateSolution,
   onNavigateToDesign,
   onNavigateToTokenRelay,
+  externalSelectedModelId,
+  onConsumeExternalModel,
   onOpenCustomCatalogModal,
   onImportCatalogPatch,
 }) => {
@@ -69,6 +76,19 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
   const [vendorFilter, setVendorFilter] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+  const [viewFormation, setViewFormation] = useState<'grid' | 'table'>('grid');
+
+  useEffect(() => {
+    if (externalSelectedModelId) {
+      setSelectedModelId(externalSelectedModelId);
+      onConsumeExternalModel?.();
+    }
+  }, [externalSelectedModelId, onConsumeExternalModel]);
+  const [hoverPreview, setHoverPreview] = useState<
+    | { kind: 'access'; value: 'all' | 'open' | 'closed' }
+    | { kind: 'tab'; value: PickerTabId }
+    | null
+  >(null);
 
   // Sync / scheduled auto-update settings
   const [syncOpen, setSyncOpen] = useState(false);
@@ -148,14 +168,9 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
     return counts;
   }, [allDisplayModels]);
 
-  const filteredModels = useMemo(() => {
+  const matchesQuery = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return allDisplayModels.filter((m) => {
-      if (accessFilter === 'open' && m.isClosedSource) return false;
-      if (accessFilter === 'closed' && !m.isClosedSource) return false;
-      if (activeTab === 'custom' && !m.isCustom) return false;
-      if (activeTab !== 'all' && activeTab !== 'custom' && getModality(m) !== activeTab) return false;
-      if (vendorFilter !== 'all' && m.vendor !== vendorFilter) return false;
+    return (m: ModelSpec): boolean => {
       if (!q) return true;
       const profile = profileMap.get(m.id) ?? getModelProfile(m);
       return (
@@ -167,8 +182,108 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
         profile.scenarios.some((s) => s.toLowerCase().includes(q)) ||
         profile.modalityLabel.toLowerCase().includes(q)
       );
+    };
+  }, [profileMap, query]);
+
+  const contextualAccessCounts = useMemo(() => {
+    let all = 0;
+    let open = 0;
+    let closed = 0;
+    for (const m of allDisplayModels) {
+      if (activeTab === 'custom' && !m.isCustom) continue;
+      if (activeTab !== 'all' && activeTab !== 'custom' && getModality(m) !== activeTab) continue;
+      if (vendorFilter !== 'all' && m.vendor !== vendorFilter) continue;
+      if (!matchesQuery(m)) continue;
+      all += 1;
+      if (m.isClosedSource) closed += 1;
+      else open += 1;
+    }
+    return { all, open, closed };
+  }, [allDisplayModels, activeTab, vendorFilter, matchesQuery]);
+
+  const contextualTabCounts = useMemo(() => {
+    const counts: Record<PickerTabId, number> = {
+      all: 0,
+      llm: 0,
+      omni: 0,
+      embedding: 0,
+      rerank: 0,
+      ocr: 0,
+      guard: 0,
+      video: 0,
+      image: 0,
+      audio: 0,
+      asr: 0,
+      custom: 0,
+    };
+    for (const m of allDisplayModels) {
+      if (accessFilter === 'open' && m.isClosedSource) continue;
+      if (accessFilter === 'closed' && !m.isClosedSource) continue;
+      if (vendorFilter !== 'all' && m.vendor !== vendorFilter) continue;
+      if (!matchesQuery(m)) continue;
+      counts.all += 1;
+      counts[getModality(m)] += 1;
+      if (m.isCustom) counts.custom += 1;
+    }
+    return counts;
+  }, [allDisplayModels, accessFilter, vendorFilter, matchesQuery]);
+
+  const filteredModels = useMemo(() => {
+    return allDisplayModels.filter((m) => {
+      if (accessFilter === 'open' && m.isClosedSource) return false;
+      if (accessFilter === 'closed' && !m.isClosedSource) return false;
+      if (activeTab === 'custom' && !m.isCustom) return false;
+      if (activeTab !== 'all' && activeTab !== 'custom' && getModality(m) !== activeTab) return false;
+      if (vendorFilter !== 'all' && m.vendor !== vendorFilter) return false;
+      return matchesQuery(m);
     });
-  }, [allDisplayModels, profileMap, accessFilter, activeTab, vendorFilter, query]);
+  }, [allDisplayModels, accessFilter, activeTab, vendorFilter, matchesQuery]);
+
+  const recoveryInfo = useMemo(() => {
+    if (filteredModels.length > 0) return null;
+    const withoutAccess = accessFilter !== 'all'
+      ? allDisplayModels.filter((m) => {
+          if (activeTab === 'custom' && !m.isCustom) return false;
+          if (activeTab !== 'all' && activeTab !== 'custom' && getModality(m) !== activeTab) return false;
+          if (vendorFilter !== 'all' && m.vendor !== vendorFilter) return false;
+          return matchesQuery(m);
+        }).length
+      : 0;
+    const withoutTab = activeTab !== 'all'
+      ? allDisplayModels.filter((m) => {
+          if (accessFilter === 'open' && m.isClosedSource) return false;
+          if (accessFilter === 'closed' && !m.isClosedSource) return false;
+          if (vendorFilter !== 'all' && m.vendor !== vendorFilter) return false;
+          return matchesQuery(m);
+        }).length
+      : 0;
+    const withoutVendor = vendorFilter !== 'all'
+      ? allDisplayModels.filter((m) => {
+          if (accessFilter === 'open' && m.isClosedSource) return false;
+          if (accessFilter === 'closed' && !m.isClosedSource) return false;
+          if (activeTab === 'custom' && !m.isCustom) return false;
+          if (activeTab !== 'all' && activeTab !== 'custom' && getModality(m) !== activeTab) return false;
+          return matchesQuery(m);
+        }).length
+      : 0;
+    const fuzzySuggestions = query.trim()
+      ? findSimilarModelSuggestions(
+          query,
+          allDisplayModels.map((m) => {
+            const p = profileMap.get(m.id) ?? getModelProfile(m);
+            return {
+              id: m.id,
+              name: m.name,
+              vendor: m.vendor,
+              model: m,
+              searchBlob: `${m.name} ${m.vendor} ${m.category ?? ''} ${m.description} ${p.modalityLabel} ${p.scenarios.join(' ')}`,
+            };
+          }),
+          4
+        )
+      : [];
+    return { withoutAccess, withoutTab, withoutVendor, fuzzySuggestions };
+  }, [filteredModels.length, accessFilter, activeTab, vendorFilter, query, allDisplayModels, matchesQuery, profileMap]);
 
   const activeModel = selectedModelId ? modelMap.get(selectedModelId) ?? null : null;
   const activeIdxInFiltered = activeModel ? filteredModels.findIndex((m) => m.id === activeModel.id) : -1;
@@ -316,7 +431,7 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
         : null;
 
     return (
-      <div className="h-full overflow-y-auto px-4 sm:px-6 py-4">
+      <div data-parallax-scroller className="h-full overflow-y-auto px-4 sm:px-6 py-4">
         <div className="max-w-6xl mx-auto space-y-4">
           {/* Top Navigation Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -684,10 +799,10 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
 
   // ===================== LIST GRID VIEW =====================
   return (
-    <div className="h-full overflow-y-auto px-4 sm:px-6 py-4">
+    <div data-parallax-scroller className="h-full overflow-y-auto px-4 sm:px-6 py-4">
       <div className="max-w-7xl mx-auto space-y-4">
         {/* Header Bar */}
-        <div className="neural-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+        <div data-parallax-hero className="parallax-hero neural-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm">
@@ -824,26 +939,38 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
         <div className="neural-card rounded-2xl p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
             {/* Open-source / Closed-source filter pills */}
-            <div className="inline-flex items-center p-0.5 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold">
+            <div
+              className="inline-flex items-center p-0.5 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold"
+              onMouseLeave={() => setHoverPreview(null)}
+            >
               {[
-                { id: 'all' as const, label: `全部 (${accessCounts.all})` },
-                { id: 'open' as const, label: `开源可部署 (${accessCounts.open})` },
-                { id: 'closed' as const, label: `闭源仅API (${accessCounts.closed})` },
+                { id: 'all' as const, label: '全部', count: contextualAccessCounts.all },
+                { id: 'open' as const, label: '开源可部署', count: contextualAccessCounts.open },
+                { id: 'closed' as const, label: '闭源仅API', count: contextualAccessCounts.closed },
               ].map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   id={`btn-filter-access-${opt.id}`}
-                  onClick={() => setAccessFilter(opt.id)}
+                  onClick={() => {
+                    setAccessFilter(opt.id);
+                    setHoverPreview(null);
+                  }}
+                  onMouseEnter={() => {
+                    if (accessFilter !== opt.id) setHoverPreview({ kind: 'access', value: opt.id });
+                  }}
                   className={`px-2.5 py-1 rounded-full transition cursor-pointer whitespace-nowrap ${
                     accessFilter === opt.id
                       ? opt.id === 'closed'
                         ? 'bg-purple-600 text-white shadow-xs'
                         : 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                      : opt.count === 0
+                      ? 'text-slate-400/70 dark:text-slate-600'
                       : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                   }`}
+                  title={`筛选后将保留 ${opt.count} 款模型（悬停可预览）`}
                 >
-                  {opt.label}
+                  {opt.label} <span className="font-mono opacity-80">({opt.count})</span>
                 </button>
               ))}
             </div>
@@ -878,33 +1005,84 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
                 </option>
               ))}
             </select>
+
+            {/* Formation Switch: Card Grid <-> High-Density Spec Table */}
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold">
+              <button
+                type="button"
+                id="btn-models-formation-grid"
+                onClick={() => setViewFormation('grid')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition cursor-pointer ${
+                  viewFormation === 'grid'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                }`}
+                title="圆角卡片队形"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">卡片</span>
+              </button>
+              <button
+                type="button"
+                id="btn-models-formation-table"
+                onClick={() => setViewFormation('table')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg transition cursor-pointer ${
+                  viewFormation === 'table'
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                }`}
+                title="高密参数表队形（波浪重组）"
+              >
+                <List className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">参数表</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div
+            className="flex flex-wrap gap-1.5"
+            onMouseLeave={() => setHoverPreview(null)}
+          >
             <button
               type="button"
-              onClick={() => setActiveTab('all')}
+              onClick={() => {
+                setActiveTab('all');
+                setHoverPreview(null);
+              }}
+              onMouseEnter={() => {
+                if (activeTab !== 'all') setHoverPreview({ kind: 'tab', value: 'all' });
+              }}
               className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition cursor-pointer ${
                 activeTab === 'all'
                   ? 'bg-slate-900 text-white border-slate-900 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-500'
                   : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-amber-400'
               }`}
             >
-              全部 <span className="opacity-70 font-mono">{tabCounts.all}</span>
+              全部 <span className="opacity-75 font-mono">{contextualTabCounts.all}</span>
             </button>
             {MODALITY_ORDER.map((mod) => {
-              const count = tabCounts[mod];
-              if (count === 0) return null;
+              const totalInMod = tabCounts[mod];
+              if (totalInMod === 0) return null;
+              const liveCount = contextualTabCounts[mod];
               const meta = MODALITY_META[mod];
               const active = activeTab === mod;
               return (
                 <button
                   key={mod}
                   type="button"
-                  onClick={() => setActiveTab(mod)}
+                  onClick={() => {
+                    setActiveTab(mod);
+                    setHoverPreview(null);
+                  }}
+                  onMouseEnter={() => {
+                    if (!active) setHoverPreview({ kind: 'tab', value: mod });
+                  }}
+                  title={`当前条件下「${meta.label}」有 ${liveCount} 款模型（悬停预览将暗化不匹配卡片）`}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium border transition cursor-pointer ${
                     active
                       ? 'bg-slate-900 text-white border-slate-900 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-500'
+                      : liveCount === 0
+                      ? 'bg-white/50 dark:bg-slate-900/40 border-slate-200/70 dark:border-slate-800 text-slate-400 dark:text-slate-600'
                       : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-amber-400'
                   }`}
                 >
@@ -913,29 +1091,111 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
                     style={{ backgroundColor: active ? 'currentColor' : meta.dotColor }}
                   />
                   <span>{meta.label}</span>
-                  <span className="opacity-70 font-mono">{count}</span>
+                  <span className="opacity-75 font-mono">{liveCount}</span>
                 </button>
               );
             })}
             {tabCounts.custom > 0 && (
               <button
                 type="button"
-                onClick={() => setActiveTab('custom')}
+                onClick={() => {
+                  setActiveTab('custom');
+                  setHoverPreview(null);
+                }}
+                onMouseEnter={() => {
+                  if (activeTab !== 'custom') setHoverPreview({ kind: 'tab', value: 'custom' });
+                }}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition cursor-pointer ${
                   activeTab === 'custom'
                     ? 'bg-slate-900 text-white border-slate-900 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-500'
                     : 'bg-white dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-amber-400'
                 }`}
               >
-                自定义 <span className="opacity-70 font-mono">{tabCounts.custom}</span>
+                自定义 <span className="opacity-75 font-mono">{contextualTabCounts.custom}</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Rounded-Rectangle Card Grid */}
+        {/* Formation Switch View: High-Density Spec Table OR Staggered Wave Card Grid */}
+        {viewFormation === 'table' && filteredModels.length > 0 ? (
+          <div id="table-models-formation" className="neural-card rounded-2xl overflow-hidden mb-6">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-white/10 text-[11px] text-slate-500 dark:text-slate-400">
+                    <th className="py-2.5 px-3.5 font-semibold">模型名称</th>
+                    <th className="py-2.5 px-2.5 font-semibold">厂商</th>
+                    <th className="py-2.5 px-2.5 font-semibold">模态</th>
+                    <th className="py-2.5 px-2.5 font-semibold">开源/闭源</th>
+                    <th className="py-2.5 px-2.5 font-semibold text-right">参数 / 精度</th>
+                    <th className="py-2.5 px-2.5 font-semibold text-right">权重显存 / API 价格</th>
+                    <th className="py-2.5 px-3.5 font-semibold text-right">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/6">
+                  {filteredModels.map((m, idx) => {
+                    const mod = getModality(m);
+                    const meta = MODALITY_META[mod];
+                    const shortName = m.name.split('(')[0].trim();
+                    const estVram = vramMap.get(m.id) ?? estimateModelWeightGB(m);
+                    const dimmedByHover =
+                      hoverPreview !== null &&
+                      ((hoverPreview.kind === 'access' &&
+                        ((hoverPreview.value === 'open' && m.isClosedSource) ||
+                          (hoverPreview.value === 'closed' && !m.isClosedSource))) ||
+                        (hoverPreview.kind === 'tab' &&
+                          hoverPreview.value !== 'all' &&
+                          ((hoverPreview.value === 'custom' && !m.isCustom) ||
+                            (hoverPreview.value !== 'custom' && mod !== hoverPreview.value))));
+                    return (
+                      <tr
+                        key={m.id}
+                        onClick={() => setSelectedModelId(m.id)}
+                        style={{ animationDelay: `${Math.min(idx, 16) * 20}ms` }}
+                        className={`dawn-formation-item hover:bg-amber-50/50 dark:hover:bg-white/6 transition cursor-pointer ${
+                          dimmedByHover ? 'opacity-25' : ''
+                        }`}
+                      >
+                        <td className="py-2.5 px-3.5 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                          {shortName}
+                        </td>
+                        <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          {m.vendor}
+                        </td>
+                        <td className="py-2.5 px-2.5 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${meta.badgeClass}`}>
+                            {meta.shortLabel}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2.5 whitespace-nowrap">
+                          {m.isClosedSource ? (
+                            <span className="text-[10.5px] font-semibold text-purple-600 dark:text-purple-300">闭源 API</span>
+                          ) : (
+                            <span className="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-300">开源可部署</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right font-mono text-[11px] text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                          {m.isClosedSource ? '云端托管' : `${m.totalParamsB}B · ${m.defaultPrecision}`}
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {m.isClosedSource ? m.apiPricingHint || '按量计费' : `~${estVram} GB`}
+                        </td>
+                        <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                          <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-blue-600 dark:text-amber-300">
+                            详情 <ArrowRight className="w-3 h-3" />
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 pb-6">
-          {filteredModels.map((m) => {
+          {filteredModels.map((m, idx) => {
             const mod = getModality(m);
             const meta = MODALITY_META[mod];
             const profile = profileMap.get(m.id) ?? getModelProfile(m);
@@ -943,13 +1203,29 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
             const isSelected = selectedIds.has(m.id);
             const shortName = m.name.split('(')[0].trim();
             const estVram = vramMap.get(m.id) ?? estimateModelWeightGB(m);
+            const dimmedByHover =
+              hoverPreview !== null &&
+              ((hoverPreview.kind === 'access' &&
+                ((hoverPreview.value === 'open' && m.isClosedSource) ||
+                  (hoverPreview.value === 'closed' && !m.isClosedSource))) ||
+                (hoverPreview.kind === 'tab' &&
+                  hoverPreview.value !== 'all' &&
+                  ((hoverPreview.value === 'custom' && !m.isCustom) ||
+                    (hoverPreview.value !== 'custom' && mod !== hoverPreview.value))));
 
             return (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setSelectedModelId(m.id)}
-                className={`neural-card cv-auto group rounded-2xl p-4 text-left transition-all cursor-pointer flex flex-col justify-between gap-2.5 hover:-translate-y-0.5 ${
+                style={{ animationDelay: `${Math.min(idx, 12) * 18}ms` }}
+                className={`dawn-formation-item neural-card cv-auto group rounded-2xl p-4 text-left transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2.5 hover:-translate-y-0.5 ${
+                  dimmedByHover
+                    ? 'opacity-25 scale-[0.98] grayscale-[40%]'
+                    : hoverPreview !== null
+                    ? 'ring-1 ring-amber-400/60'
+                    : ''
+                } ${
                   isPrimary
                     ? 'ring-2 ring-amber-500/70 border-amber-500/50'
                     : isSelected
@@ -1029,11 +1305,88 @@ export const ModelCatalogView: React.FC<ModelCatalogViewProps> = React.memo(({
             );
           })}
           {filteredModels.length === 0 && (
-            <div className="col-span-full py-12 text-center text-xs text-slate-500 dark:text-slate-400">
-              未找到匹配的模型，请尝试清空筛选条件或更换关键词。
+            <div
+              id="panel-no-dead-end-search"
+              className="col-span-full neural-card rounded-2xl p-6 text-center space-y-3.5"
+            >
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                当前组合筛选下暂无模型{query.trim() ? `（关键词：“${query.trim()}”）` : ''}
+              </div>
+              {recoveryInfo &&
+                (recoveryInfo.withoutTab > 0 ||
+                  recoveryInfo.withoutAccess > 0 ||
+                  recoveryInfo.withoutVendor > 0) && (
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs">
+                    <span className="text-slate-500 dark:text-slate-400">发现被筛选隐藏的匹配项：</span>
+                    {recoveryInfo.withoutTab > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('all')}
+                        className="px-3 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 font-semibold cursor-pointer"
+                      >
+                        放开模态限制（找到 {recoveryInfo.withoutTab} 款）
+                      </button>
+                    )}
+                    {recoveryInfo.withoutAccess > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setAccessFilter('all')}
+                        className="px-3 py-1 rounded-full bg-purple-500/15 hover:bg-purple-500/25 text-purple-700 dark:text-purple-300 font-semibold cursor-pointer"
+                      >
+                        包含全部开源/闭源（找到 {recoveryInfo.withoutAccess} 款）
+                      </button>
+                    )}
+                    {recoveryInfo.withoutVendor > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setVendorFilter('all')}
+                        className="px-3 py-1 rounded-full bg-blue-500/15 hover:bg-blue-500/25 text-blue-700 dark:text-sky-300 font-semibold cursor-pointer"
+                      >
+                        切换全部厂商（找到 {recoveryInfo.withoutVendor} 款）
+                      </button>
+                    )}
+                  </div>
+                )}
+
+              {recoveryInfo && recoveryInfo.fuzzySuggestions.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    您是不是在找以下相近模型？（点击直达详情）
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {recoveryInfo.fuzzySuggestions.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setSelectedModelId(s.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-amber-400 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer"
+                      >
+                        <span>{s.name.split('(')[0].trim()}</span>
+                        <span className="text-[10px] font-mono text-slate-400">{s.vendor}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setAccessFilter('all');
+                    setActiveTab('all');
+                    setVendorFilter('all');
+                  }}
+                  className="px-4 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 dark:bg-amber-500 dark:hover:bg-amber-400 text-white dark:text-slate-950 text-xs font-bold cursor-pointer"
+                >
+                  一键重置全部筛选
+                </button>
+              </div>
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -7,10 +7,11 @@ import {
   FileSpreadsheet,
   Layers,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import type { CalculatedSolution } from '../types';
+import { AnimatedDropZone } from './ui/AnimatedDropZone';
+import { HoldToConfirmButton } from './ui/HoldToConfirmButton';
 import type { CatalogData } from '../engine/calculator';
 import { downloadPriceSheetTemplate, parsePriceSheetFile } from '../utils/priceSheet';
 
@@ -35,7 +36,6 @@ export const PriceBookModal: React.FC<PriceBookModalProps> = ({
   onMergePriceBook,
   onClearAllPricing,
 }) => {
-  const fileRef = useRef<HTMLInputElement>(null);
   const [showAllServers, setShowAllServers] = useState(false);
   const [notice, setNotice] = useState<{ type: 'ok' | 'warn'; text: string; warnings?: string[] } | null>(null);
 
@@ -64,10 +64,7 @@ export const PriceBookModal: React.FC<PriceBookModalProps> = ({
     }
   };
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const handleUploadFile = async (file: File) => {
     try {
       const res = await parsePriceSheetFile(file, catalog, bom);
       if (res.matchedCount > 0) {
@@ -128,36 +125,36 @@ export const PriceBookModal: React.FC<PriceBookModalProps> = ({
               <Download className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
               <span>下载标准价格表模板 (.xlsx)</span>
             </button>
-            <button
-              type="button"
-              id="btn-upload-price-sheet"
-              onClick={() => fileRef.current?.click()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>批量上传价格表 (.xlsx / .csv)</span>
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              className="hidden"
-              onChange={handleUpload}
-            />
           </div>
-          <button
-            type="button"
+          <HoldToConfirmButton
             id="btn-clear-all-prices"
             disabled={!hasAnyPrice}
-            onClick={() => {
+            tone="danger"
+            durationMs={800}
+            icon={<Trash2 className="w-3.5 h-3.5" />}
+            label="长按清空价格"
+            holdingLabel="继续按住清空…"
+            confirmedLabel="已清空"
+            title="长按 0.8 秒清空全部价格（中途松手即取消，防止误删）"
+            onConfirm={() => {
               onClearAllPricing();
               setNotice({ type: 'ok', text: '已清空全部价格，系统已恢复纯技术方案模式。' });
             }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800/70 text-xs font-semibold text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>清空全部价格</span>
-          </button>
+          />
+        </div>
+
+        {/* Drag-and-drop Price Sheet Upload Zone */}
+        <div className="px-5 pt-3">
+          <AnimatedDropZone
+            id="btn-upload-price-sheet"
+            accept=".xlsx,.xls,.csv"
+            tone="emerald"
+            onFileSelected={handleUploadFile}
+            title="拖拽 Excel / CSV 价格表到此处批量导入，或点击选择文件"
+            subtitle="支持标准价格表模板（.xlsx / .xls / .csv），自动匹配硬件与软件单价"
+            badgeText="批量导入"
+          />
         </div>
 
         {/* Notice Banner */}

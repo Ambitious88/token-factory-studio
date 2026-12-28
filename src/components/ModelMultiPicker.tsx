@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { PRECISION_BYTES } from '../data/catalog';
 import type { ModelModality, ModelSpec, Precision, SecondaryModelEntry, SolutionInput } from '../types';
+import { PrismSplitAllocator } from './ui/PrismSplitAllocator';
 
 export type PickerTabId = 'all' | ModelModality | 'custom';
 
@@ -390,6 +391,38 @@ export const ModelMultiPicker: React.FC<ModelMultiPickerProps> = React.memo(({
             </button>
           )}
         </div>
+
+        {/* Optical Prism Beam Split Allocator (when >= 2 models co-deployed) */}
+        {activeEntries.length >= 2 && (
+          <div className="mb-2.5">
+            <PrismSplitAllocator
+              id="prism-model-gpu-split"
+              title="多模型算力池棱镜分光分配器"
+              inputLabel="100% 集群卡数"
+              items={activeEntries.slice(0, 4).map((item) => {
+                const m = item.model;
+                const mod = m ? getModality(m) : 'llm';
+                const meta = MODALITY_META[mod];
+                const shortName = (m?.name ?? item.modelId).split('(')[0].trim();
+                const share = item.isPrimary ? primaryShare : item.sharePct ?? 10;
+                return {
+                  id: item.key,
+                  label: shortName,
+                  sharePct: share,
+                  color: item.isPrimary ? '#f59e0b' : meta.dotColor,
+                  sublabel: item.isPrimary ? '主基准' : meta.shortLabel,
+                };
+              })}
+              onChangeShares={(nextShares) => {
+                const updatedAdditional = additionalModels.map((entry, idx) => {
+                  const beamVal = nextShares[idx + 1];
+                  return beamVal !== undefined ? { ...entry, gpuSharePct: beamVal } : entry;
+                });
+                onChange({ additionalModels: updatedAdditional });
+              }}
+            />
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-1.5">
           {activeEntries.map((item) => {

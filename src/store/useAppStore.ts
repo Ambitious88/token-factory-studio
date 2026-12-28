@@ -32,6 +32,7 @@ interface PersistedState {
   theme: ThemeMode;
   uiMode: AppUiMode;
   particlesEnabled: boolean;
+  parallaxEnabled: boolean;
   animateFlow: boolean;
 }
 
@@ -99,6 +100,7 @@ function loadInitialState(): PersistedState {
               ? parsed.uiMode
               : 'wizard'),
           particlesEnabled: parsed.particlesEnabled ?? true,
+          parallaxEnabled: parsed.parallaxEnabled ?? true,
           animateFlow: parsed.animateFlow ?? true,
         };
       }
@@ -121,6 +123,7 @@ function loadInitialState(): PersistedState {
       theme: legacy?.theme === 'light' ? 'light' : 'dark',
       uiMode: hashMode ?? 'wizard',
       particlesEnabled: legacy?.particlesEnabled ?? true,
+      parallaxEnabled: true,
       animateFlow: legacy?.animateFlow ?? true,
     };
   } catch {
@@ -142,6 +145,11 @@ function loadInitialState(): PersistedState {
       typeof window !== 'undefined' &&
       (Boolean((window as unknown as { __TOKEN_FACTORY_DESKTOP__?: unknown }).__TOKEN_FACTORY_DESKTOP__) ||
         /Electron/i.test(navigator.userAgent))
+    ),
+    parallaxEnabled: !(
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ),
     animateFlow: true,
   };
@@ -372,6 +380,10 @@ export function useAppStore() {
     setState((prev) => ({ ...prev, particlesEnabled: !prev.particlesEnabled }));
   }, []);
 
+  const toggleParallax = useCallback(() => {
+    setState((prev) => ({ ...prev, parallaxEnabled: !prev.parallaxEnabled }));
+  }, []);
+
   const toggleAnimateFlow = useCallback(() => {
     setState((prev) => ({ ...prev, animateFlow: !prev.animateFlow }));
   }, []);
@@ -538,10 +550,12 @@ export function useAppStore() {
     theme: state.theme,
     uiMode: state.uiMode,
     particlesEnabled: state.particlesEnabled,
+    parallaxEnabled: state.parallaxEnabled,
     animateFlow: state.animateFlow,
     toggleTheme,
     setUiMode,
     toggleParticles,
+    toggleParallax,
     toggleAnimateFlow,
     updateWorkstationConfig,
     updateTokenRelayConfig,

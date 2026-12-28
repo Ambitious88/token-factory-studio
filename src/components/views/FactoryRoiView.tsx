@@ -25,6 +25,14 @@ import {
   DEPRECIATION_METHOD_LABELS,
   exportFactoryRoiToExcel,
 } from '../../engine/roiCalculator';
+import { AuroraTiltCard } from '../ui/AuroraTiltCard';
+import { ChartCrosshairSvgLayer, ChartCrosshairTooltip } from '../ui/ChartCrosshairOverlay';
+import { CopyDoneButton } from '../ui/CopyDoneButton';
+import { DownloadRingButton } from '../ui/DownloadRingButton';
+import { HoldToConfirmButton } from '../ui/HoldToConfirmButton';
+import { NumberScrubInput } from '../ui/NumberScrubInput';
+import { OdometerNumber } from '../ui/OdometerNumber';
+import { ResetDot } from '../ui/ResetDot';
 import type {
   AiSettingsState,
   CalculatedSolution,
@@ -32,6 +40,8 @@ import type {
   RoiDepreciationMethod,
   RoiRevenueMode,
 } from '../../types';
+import { PrismSplitAllocator } from '../ui/PrismSplitAllocator';
+import { PrivacyIrisMask } from '../ui/PrivacyIris';
 
 interface FactoryRoiViewProps {
   solution: CalculatedSolution;
@@ -72,6 +82,7 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
   } | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
+  const [hoveredCfYear, setHoveredCfYear] = useState<number | null>(null);
 
   const toggleSection = (id: LeftSectionId) => {
     setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -94,15 +105,6 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
     const fileName = exportFactoryRoiToExcel(solution, config, result);
     setExportMsg(`已导出 Excel 财务模型：${fileName}`);
     window.setTimeout(() => setExportMsg(null), 3500);
-  };
-
-  const parseOptionalNumber = (raw: string, allowZero = false): number | null => {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    const n = Number(trimmed);
-    if (!Number.isFinite(n) || n < 0) return null;
-    if (!allowZero && n === 0) return null;
-    return n;
   };
 
   // Cumulative Cashflow SVG metrics
@@ -188,10 +190,10 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
       : AlertTriangle;
 
   return (
-    <div className="h-full overflow-y-auto px-4 pb-8 pt-2">
+    <div data-parallax-scroller className="h-full overflow-y-auto px-4 pb-8 pt-2">
       <div className="max-w-[1460px] mx-auto space-y-4">
         {/* Top Title & Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div data-parallax-hero className="parallax-hero flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300">
               <TrendingUp className="w-3.5 h-3.5" />
@@ -253,25 +255,28 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
               <RotateCcw className="w-3.5 h-3.5" />
               <span>同步方案参数</span>
             </button>
-            <button
-              type="button"
-              onClick={onReset}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
-              title="恢复默认财务测算参数（不影响方案本身与价格表）"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>重置假设</span>
-            </button>
-            <button
-              type="button"
+            <HoldToConfirmButton
+              id="btn-roi-reset-assumptions"
+              tone="amber"
+              durationMs={700}
+              icon={<RotateCcw className="w-3.5 h-3.5" />}
+              label="长按重置假设"
+              holdingLabel="按住重置…"
+              confirmedLabel="已重置"
+              onConfirm={onReset}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full neu-capsule text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              title="长按 0.7 秒恢复默认财务测算参数（松手取消，不影响方案本身与价格表）"
+            />
+            <DownloadRingButton
               id="btn-roi-export-excel"
               disabled={!result.hasPricing}
               onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-45 cursor-pointer"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>导出 ROI Excel</span>
-            </button>
+              icon={<FileSpreadsheet className="w-3.5 h-3.5" />}
+              label="导出 ROI Excel"
+              busyLabel="导出中…"
+              doneLabel="已导出 Excel"
+              className="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold disabled:opacity-45"
+            />
             <button
               type="button"
               id="btn-roi-ai-analyze"
@@ -347,15 +352,15 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
                     <span className="text-slate-500 dark:text-slate-400">
                       临时模拟总 CAPEX 覆写（万元，留空则严格使用价格表）
                     </span>
-                    <input
+                    <NumberScrubInput
                       id="input-roi-manual-capex"
-                      type="number"
-                      min="0"
-                      step="10"
-                      placeholder={solution.tco.hasPricing ? '留空即用方案价格表' : '例如 450（仅试算）'}
-                      value={config.manualCapexOverrideWan ?? ''}
-                      onChange={(e) => onUpdate({ manualCapexOverrideWan: parseOptionalNumber(e.target.value) })}
-                      className="mt-1 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2.5 py-1.5 font-mono text-xs"
+                      nullable
+                      min={0}
+                      step={10}
+                      placeholder={solution.tco.hasPricing ? '留空用价格表（可拖/算式如 450-10%）' : '例如 450（可拖拽或输入算式）'}
+                      value={config.manualCapexOverrideWan}
+                      onChange={(v) => onUpdate({ manualCapexOverrideWan: v })}
+                      className="mt-1"
                     />
                   </label>
                   <div className="grid grid-cols-3 gap-2">
@@ -440,21 +445,19 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
                     <label className="block">
                       <span className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                         <span>算力卡折旧年限</span>
-                        {config.gpuDepreciationYears !== null ? (
-                          <button type="button" onClick={() => onUpdate({ gpuDepreciationYears: null })} className="text-[9.5px] text-blue-600 dark:text-sky-300 hover:underline cursor-pointer">
-                            回方案({solution.input.depreciationYears}年)
-                          </button>
-                        ) : (
-                          <span className="text-[9.5px] text-emerald-600 dark:text-emerald-400">随方案</span>
-                        )}
+                        <ResetDot
+                          modified={config.gpuDepreciationYears !== null}
+                          defaultHint={`${solution.input.depreciationYears}年`}
+                          onReset={() => onUpdate({ gpuDepreciationYears: null })}
+                        />
                       </span>
-                      <input
-                        type="number"
-                        min="1"
-                        max="10"
+                      <NumberScrubInput
+                        min={1}
+                        max={10}
+                        step={1}
                         value={config.gpuDepreciationYears ?? solution.input.depreciationYears}
-                        onChange={(e) => onUpdate({ gpuDepreciationYears: Math.max(1, Math.min(10, Number(e.target.value) || 3)) })}
-                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                        onChange={(v) => onUpdate({ gpuDepreciationYears: v ?? solution.input.depreciationYears })}
+                        className="mt-0.5"
                       />
                     </label>
                     <label className="block">
@@ -533,38 +536,39 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
                     <label className="block">
                       <span className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                         <span>电价(元/度)</span>
-                        {config.electricityPriceRmb !== null ? (
-                          <button type="button" onClick={() => onUpdate({ electricityPriceRmb: null })} className="text-[9.5px] text-blue-600 dark:text-sky-300 hover:underline cursor-pointer">回方案</button>
-                        ) : (
-                          <span className="text-[9.5px] text-emerald-600 dark:text-emerald-400">随方案</span>
-                        )}
+                        <ResetDot
+                          modified={config.electricityPriceRmb !== null}
+                          defaultHint={`¥${solution.input.electricityPriceRmb}`}
+                          onReset={() => onUpdate({ electricityPriceRmb: null })}
+                        />
                       </span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.05"
+                      <NumberScrubInput
+                        min={0}
+                        max={5}
+                        step={0.05}
+                        decimals={2}
                         value={config.electricityPriceRmb ?? solution.input.electricityPriceRmb}
-                        onChange={(e) => onUpdate({ electricityPriceRmb: Math.max(0, Number(e.target.value) || 0) })}
-                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                        onChange={(v) => onUpdate({ electricityPriceRmb: v ?? solution.input.electricityPriceRmb })}
+                        className="mt-0.5"
                       />
                     </label>
                     <label className="block">
                       <span className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                         <span>机房 PUE</span>
-                        {config.pueOverride !== null ? (
-                          <button type="button" onClick={() => onUpdate({ pueOverride: null })} className="text-[9.5px] text-blue-600 dark:text-sky-300 hover:underline cursor-pointer">回方案</button>
-                        ) : (
-                          <span className="text-[9.5px] text-emerald-600 dark:text-emerald-400">随方案</span>
-                        )}
+                        <ResetDot
+                          modified={config.pueOverride !== null}
+                          defaultHint={`${solution.dcInfra.pue}`}
+                          onReset={() => onUpdate({ pueOverride: null })}
+                        />
                       </span>
-                      <input
-                        type="number"
-                        min="1.05"
-                        max="2.5"
-                        step="0.05"
+                      <NumberScrubInput
+                        min={1.05}
+                        max={2.5}
+                        step={0.05}
+                        decimals={2}
                         value={config.pueOverride ?? solution.dcInfra.pue}
-                        onChange={(e) => onUpdate({ pueOverride: Math.max(1.0, Math.min(2.5, Number(e.target.value) || 1.38)) })}
-                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                        onChange={(v) => onUpdate({ pueOverride: v ?? solution.dcInfra.pue })}
+                        className="mt-0.5"
                       />
                     </label>
                     <label className="block">
@@ -596,17 +600,19 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
                     <label className="block">
                       <span className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                         <span>日运行时长(h)</span>
-                        {config.operatingHoursPerDay !== null && (
-                          <button type="button" onClick={() => onUpdate({ operatingHoursPerDay: null })} className="text-[9.5px] text-blue-600 dark:text-sky-300 hover:underline cursor-pointer">回方案</button>
-                        )}
+                        <ResetDot
+                          modified={config.operatingHoursPerDay !== null}
+                          defaultHint={`${solution.input.dutyCycleHoursPerDay}h`}
+                          onReset={() => onUpdate({ operatingHoursPerDay: null })}
+                        />
                       </span>
-                      <input
-                        type="number"
-                        min="1"
-                        max="24"
+                      <NumberScrubInput
+                        min={1}
+                        max={24}
+                        step={1}
                         value={config.operatingHoursPerDay ?? solution.input.dutyCycleHoursPerDay}
-                        onChange={(e) => onUpdate({ operatingHoursPerDay: Math.max(1, Math.min(24, Number(e.target.value) || 16)) })}
-                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                        onChange={(v) => onUpdate({ operatingHoursPerDay: v ?? solution.input.dutyCycleHoursPerDay })}
+                        className="mt-0.5"
                       />
                     </label>
                     <label className="block">
@@ -648,20 +654,20 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
                     <label className="block">
                       <span className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                         <span>硬件维保费率(%)</span>
-                        {config.annualOmRatePct !== null ? (
-                          <button type="button" onClick={() => onUpdate({ annualOmRatePct: null })} className="text-[9.5px] text-blue-600 dark:text-sky-300 hover:underline cursor-pointer">回方案</button>
-                        ) : (
-                          <span className="text-[9.5px] text-emerald-600 dark:text-emerald-400">随方案</span>
-                        )}
+                        <ResetDot
+                          modified={config.annualOmRatePct !== null}
+                          defaultHint={`${solution.input.annualOmRatePct}%`}
+                          onReset={() => onUpdate({ annualOmRatePct: null })}
+                        />
                       </span>
-                      <input
-                        type="number"
-                        min="0"
-                        max="25"
-                        step="0.5"
+                      <NumberScrubInput
+                        min={0}
+                        max={25}
+                        step={0.5}
+                        decimals={1}
                         value={config.annualOmRatePct ?? solution.input.annualOmRatePct}
-                        onChange={(e) => onUpdate({ annualOmRatePct: Math.max(0, Math.min(25, Number(e.target.value) || 0)) })}
-                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                        onChange={(v) => onUpdate({ annualOmRatePct: v ?? solution.input.annualOmRatePct })}
+                        className="mt-0.5"
                       />
                     </label>
                     <label className="block">
@@ -786,47 +792,54 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
                     <label className="block">
                       <span className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                         <span>{config.revenueMode === 'sell_tokens' ? '参考云端基准' : '替代云端单价'} (元/{ue.costUnit})</span>
-                        {config.cloudBenchPriceOverride !== null && (
-                          <button type="button" onClick={() => onUpdate({ cloudBenchPriceOverride: null })} className="text-[9.5px] text-blue-600 dark:text-sky-300 hover:underline cursor-pointer">回方案</button>
-                        )}
+                        <ResetDot
+                          modified={config.cloudBenchPriceOverride !== null}
+                          defaultHint={`¥${solution.input.cloudApiPricePerMTokens}`}
+                          onReset={() => onUpdate({ cloudBenchPriceOverride: null })}
+                        />
                       </span>
-                      <input
-                        type="number"
-                        min="0.1"
-                        step="0.2"
+                      <NumberScrubInput
+                        min={0.1}
+                        step={0.2}
+                        decimals={2}
                         value={config.cloudBenchPriceOverride ?? solution.input.cloudApiPricePerMTokens}
-                        onChange={(e) => onUpdate({ cloudBenchPriceOverride: Math.max(0.1, Number(e.target.value) || 0.1) })}
-                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                        onChange={(v) => onUpdate({ cloudBenchPriceOverride: v ?? solution.input.cloudApiPricePerMTokens })}
+                        className="mt-0.5"
                       />
                     </label>
                     {config.revenueMode !== 'replace_cloud' && (
                       <label className="block">
-                        <span className="text-slate-500 dark:text-slate-400">
-                          对外售卖单价 (元/{ue.costUnit})
+                        <span className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                          <span>对外售卖单价 (元/{ue.costUnit})</span>
+                          <ResetDot
+                            modified={config.sellUnitPriceRmb !== null}
+                            syncedLabel="自动定价"
+                            onReset={() => onUpdate({ sellUnitPriceRmb: null })}
+                          />
                         </span>
-                        <input
-                          type="number"
-                          min="0.1"
-                          step="0.2"
+                        <NumberScrubInput
+                          min={0.1}
+                          step={0.2}
+                          decimals={2}
                           value={config.sellUnitPriceRmb ?? result.effectiveSellUnitPrice}
-                          onChange={(e) => onUpdate({ sellUnitPriceRmb: Math.max(0.1, Number(e.target.value) || 0.1) })}
-                          className="mt-0.5 w-full rounded-lg border border-emerald-400/70 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                          onChange={(v) => onUpdate({ sellUnitPriceRmb: v ?? result.effectiveSellUnitPrice })}
+                          className="mt-0.5 border-emerald-400/70"
                         />
                       </label>
                     )}
                     {config.revenueMode === 'hybrid' && (
-                      <label className="block">
-                        <span className="text-slate-500 dark:text-slate-400">内部自用占比 (%)</span>
-                        <input
-                          type="number"
-                          min="5"
-                          max="95"
-                          step="5"
-                          value={config.selfUseSharePct}
-                          onChange={(e) => onUpdate({ selfUseSharePct: Math.max(5, Math.min(95, Number(e.target.value) || 60)) })}
-                          className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                      <div className="col-span-2">
+                        <PrismSplitAllocator
+                          id="prism-roi-hybrid-split"
+                          title="混合产能分光切分（自用降本 vs 对外售卖）"
+                          inputLabel="100% 产能"
+                          items={[
+                            { id: 'internal', label: '内部自用替代', sharePct: config.selfUseSharePct, color: '#3b82f6' },
+                            { id: 'external', label: '对外商业售卖', sharePct: 100 - config.selfUseSharePct, color: '#10b981' },
+                          ]}
+                          onChangeShares={(shares) => onUpdate({ selfUseSharePct: shares[0] ?? 60 })}
                         />
-                      </label>
+                      </div>
                     )}
                     {config.revenueMode !== 'replace_cloud' && (
                       <label className="block">
@@ -989,13 +1002,28 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
                       <Sparkles className="w-3.5 h-3.5" />
                       AI 投资评审意见 · {aiResult.providerName}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setAiResult(null)}
-                      className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-                    >
-                      收起
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <CopyDoneButton
+                        label="复制评审"
+                        doneLabel="已复制"
+                        onCopy={async () => {
+                          try {
+                            await navigator.clipboard.writeText(aiResult.content);
+                            return true;
+                          } catch {
+                            return false;
+                          }
+                        }}
+                        className="px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-slate-900 text-[10.5px] font-medium text-slate-600 dark:text-slate-300 hover:border-indigo-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setAiResult(null)}
+                        className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                      >
+                        收起
+                      </button>
+                    </div>
                   </div>
                   <div className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                     {aiResult.content}
@@ -1037,62 +1065,64 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
               </div>
             ) : (
               <>
-                {/* 6 Headline KPI Cards */}
+                {/* 6 Headline KPI Cards (Aurora Tilt) */}
                 <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-                  <div className="neural-card rounded-2xl p-3.5 space-y-1">
+                  <AuroraTiltCard accent="blue" className="neural-card rounded-2xl p-3.5 space-y-1">
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">初始总投入 (Total CAPEX)</div>
                     <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">
-                      ¥{result.totalInitialCapexWan.toLocaleString()} <span className="text-xs font-normal text-slate-500">万</span>
+                      <OdometerNumber value={result.totalInitialCapexWan} prefix="¥" /> <span className="text-xs font-normal text-slate-500">万</span>
                     </div>
                     <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
                       算力 {result.gpuHardwareCapexWan} · 配套 {result.infraHardwareCapexWan} · 软 {result.softwareCapexWan}
                     </div>
-                  </div>
-                  <div className="neural-card rounded-2xl p-3.5 space-y-1">
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">年化 ROI / 生命周期 ROI</div>
-                    <div className={`text-xl font-bold font-mono ${result.annualizedRoiPct >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`}>
-                      {result.annualizedRoiPct}% <span className="text-xs font-normal opacity-80">/ 总 {result.lifecycleRoiPct}%</span>
-                    </div>
-                    <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                      {result.horizonYears}年累计净利润 ¥{result.totalNetProfitWan.toLocaleString()}万
-                    </div>
-                  </div>
-                  <div className="neural-card rounded-2xl p-3.5 space-y-1">
+                  </AuroraTiltCard>
+                  <PrivacyIrisMask label="内部利润与 ROI 已脱敏">
+                    <AuroraTiltCard accent="emerald" className="neural-card rounded-2xl p-3.5 space-y-1 h-full">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">年化 ROI / 生命周期 ROI</div>
+                      <div className={`text-xl font-bold font-mono ${result.annualizedRoiPct >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`}>
+                        <OdometerNumber value={result.annualizedRoiPct} suffix="%" /> <span className="text-xs font-normal opacity-80">/ 总 <OdometerNumber value={result.lifecycleRoiPct} suffix="%" /></span>
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                        {result.horizonYears}年累计净利润 ¥{result.totalNetProfitWan.toLocaleString()}万
+                      </div>
+                    </AuroraTiltCard>
+                  </PrivacyIrisMask>
+                  <AuroraTiltCard accent="blue" className="neural-card rounded-2xl p-3.5 space-y-1">
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">静态回收期 / 折现回收期</div>
                     <div className="text-xl font-bold font-mono text-blue-700 dark:text-sky-300">
-                      {result.staticPaybackMonths !== null ? `${result.staticPaybackMonths} 月` : '未回本'}
+                      {result.staticPaybackMonths !== null ? <OdometerNumber value={result.staticPaybackMonths} suffix=" 月" /> : '未回本'}
                     </div>
                     <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
                       动态折现回本：{result.discountedPaybackMonths !== null ? `${result.discountedPaybackMonths} 个月` : `超出 ${result.horizonYears} 年`}
                     </div>
-                  </div>
-                  <div className="neural-card rounded-2xl p-3.5 space-y-1">
+                  </AuroraTiltCard>
+                  <AuroraTiltCard accent="indigo" className="neural-card rounded-2xl p-3.5 space-y-1">
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">净现值 NPV / 内部收益率 IRR</div>
                     <div className={`text-xl font-bold font-mono ${result.npvWan >= 0 ? 'text-indigo-700 dark:text-violet-300' : 'text-rose-600 dark:text-rose-400'}`}>
-                      ¥{result.npvWan.toLocaleString()} <span className="text-xs font-normal text-slate-500">万</span>
+                      <OdometerNumber value={result.npvWan} prefix="¥" /> <span className="text-xs font-normal text-slate-500">万</span>
                     </div>
                     <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
                       IRR：{result.irrPct !== null ? `${result.irrPct}%` : '无解'} · PI：{result.profitabilityIndex ?? '-'}
                     </div>
-                  </div>
-                  <div className="neural-card rounded-2xl p-3.5 space-y-1">
+                  </AuroraTiltCard>
+                  <AuroraTiltCard accent="emerald" className="neural-card rounded-2xl p-3.5 space-y-1">
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">综合单位全成本 vs 等效单价</div>
                     <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">
-                      ¥{ue.totalCostPerUnit.toFixed(2)} <span className="text-xs font-normal text-slate-500">/ {ue.costUnit}</span>
+                      <OdometerNumber value={ue.totalCostPerUnit} decimals={2} prefix="¥" /> <span className="text-xs font-normal text-slate-500">/ {ue.costUnit}</span>
                     </div>
                     <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
                       收益单价 ¥{ue.effectivePricePerUnit.toFixed(2)} · 毛利率 {result.grossMarginPct}%
                     </div>
-                  </div>
-                  <div className="neural-card rounded-2xl p-3.5 space-y-1">
+                  </AuroraTiltCard>
+                  <AuroraTiltCard accent="amber" className="neural-card rounded-2xl p-3.5 space-y-1">
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">盈亏平衡利用率 / 保本单价</div>
                     <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-300">
-                      {result.breakevenUtilizationPct !== null ? `${result.breakevenUtilizationPct}%` : '>100%'}
+                      {result.breakevenUtilizationPct !== null ? <OdometerNumber value={result.breakevenUtilizationPct} suffix="%" /> : '>100%'}
                     </div>
                     <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
                       保本单价 ≥ ¥{result.breakevenUnitPriceRmb ?? '-'} / {ue.costUnit}
                     </div>
-                  </div>
+                  </AuroraTiltCard>
                 </div>
 
                 {/* 3 Scenarios Comparison */}
@@ -1137,51 +1167,104 @@ export const FactoryRoiView: React.FC<FactoryRoiViewProps> = React.memo(({
                         <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-indigo-500 inline-block" /> 折现累计</span>
                       </div>
                     </div>
-                    <svg viewBox="0 0 540 220" width="100%" className="max-h-[220px]">
-                      {(() => {
-                        const padL = 56;
-                        const padR = 20;
-                        const padT = 18;
-                        const padB = 30;
-                        const pw = 540 - padL - padR;
-                        const ph = 220 - padT - padB;
-                        const xOf = (y: number) => padL + (y / result.horizonYears) * pw;
-                        const yOf = (v: number) => padT + ph - ((v - cfChart.lo) / cfChart.span) * ph;
-                        const zeroY = yOf(0);
-                        const staticPts = result.yearlyRows.map((r) => `${xOf(r.year).toFixed(1)},${yOf(r.cumulativeCashFlowWan).toFixed(1)}`).join(' L ');
-                        const discPts = result.yearlyRows.map((r) => `${xOf(r.year).toFixed(1)},${yOf(r.cumulativeDiscountedWan).toFixed(1)}`).join(' L ');
-                        return (
-                          <g>
-                            {[0, 0.25, 0.5, 0.75, 1].map((t) => {
-                              const val = cfChart.lo + cfChart.span * t;
-                              const gy = yOf(val);
-                              return (
-                                <g key={t}>
-                                  <line x1={padL} y1={gy} x2={540 - padR} y2={gy} stroke="currentColor" strokeOpacity="0.1" strokeDasharray="3 3" />
-                                  <text x={padL - 6} y={gy + 3.5} textAnchor="end" fill="#94a3b8" fontSize="9.5" fontFamily="monospace">
-                                    {Math.round(val)}
+                    {(() => {
+                      const padL = 56;
+                      const padR = 20;
+                      const padT = 18;
+                      const padB = 30;
+                      const pw = 540 - padL - padR;
+                      const ph = 220 - padT - padB;
+                      const xOf = (y: number) => padL + (y / Math.max(1, result.horizonYears)) * pw;
+                      const yOf = (v: number) => padT + ph - ((v - cfChart.lo) / cfChart.span) * ph;
+                      const zeroY = yOf(0);
+                      const staticPts = result.yearlyRows.map((r) => `${xOf(r.year).toFixed(1)},${yOf(r.cumulativeCashFlowWan).toFixed(1)}`).join(' L ');
+                      const discPts = result.yearlyRows.map((r) => `${xOf(r.year).toFixed(1)},${yOf(r.cumulativeDiscountedWan).toFixed(1)}`).join(' L ');
+                      const hoveredRow = hoveredCfYear !== null
+                        ? result.yearlyRows.find((r) => r.year === hoveredCfYear) ?? null
+                        : null;
+
+                      return (
+                        <div className="relative">
+                          {hoveredRow && (
+                            <ChartCrosshairTooltip
+                              xRatio={xOf(hoveredRow.year) / 540}
+                              title={hoveredRow.year === 0 ? '第 0 年（初始建厂投入）' : `第 ${hoveredRow.year} 年末累计现金流`}
+                              rows={[
+                                { color: '#10b981', label: '静态累计', value: `¥${hoveredRow.cumulativeCashFlowWan.toLocaleString()}万` },
+                                { color: '#6366f1', label: '折现累计', value: `¥${hoveredRow.cumulativeDiscountedWan.toLocaleString()}万` },
+                                ...(hoveredRow.year >= 1
+                                  ? [{ color: '#f59e0b', label: '当年净现金流', value: `¥${hoveredRow.netCashFlowWan.toLocaleString()}万` }]
+                                  : []),
+                              ]}
+                              footer={
+                                hoveredRow.cumulativeCashFlowWan >= 0
+                                  ? `已收回初始投入并净赚 ¥${hoveredRow.cumulativeCashFlowWan.toLocaleString()}万`
+                                  : `距静态回本还差 ¥${Math.abs(hoveredRow.cumulativeCashFlowWan).toLocaleString()}万`
+                              }
+                              footerTone={hoveredRow.cumulativeCashFlowWan >= 0 ? 'positive' : 'warn'}
+                            />
+                          )}
+                          <svg viewBox="0 0 540 220" width="100%" className="max-h-[220px] select-none">
+                            <g>
+                              {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+                                const val = cfChart.lo + cfChart.span * t;
+                                const gy = yOf(val);
+                                return (
+                                  <g key={t}>
+                                    <line x1={padL} y1={gy} x2={540 - padR} y2={gy} stroke="currentColor" strokeOpacity="0.1" strokeDasharray="3 3" />
+                                    <text x={padL - 6} y={gy + 3.5} textAnchor="end" fill="#94a3b8" fontSize="9.5" fontFamily="monospace">
+                                      {Math.round(val)}
+                                    </text>
+                                  </g>
+                                );
+                              })}
+                              {zeroY >= padT && zeroY <= padT + ph && (
+                                <line x1={padL} y1={zeroY} x2={540 - padR} y2={zeroY} stroke="#f59e0b" strokeWidth="1.4" strokeDasharray="5 3" />
+                              )}
+                              <path d={`M ${staticPts}`} fill="none" stroke="#10b981" strokeWidth="2.5" />
+                              <path d={`M ${discPts}`} fill="none" stroke="#6366f1" strokeWidth="2.2" strokeDasharray="5 3" />
+                              {result.yearlyRows.map((r) => (
+                                <g key={r.year}>
+                                  <circle cx={xOf(r.year)} cy={yOf(r.cumulativeCashFlowWan)} r="3.8" fill="#10b981" stroke="#fff" strokeWidth="1.2" />
+                                  <circle cx={xOf(r.year)} cy={yOf(r.cumulativeDiscountedWan)} r="3" fill="#6366f1" stroke="#fff" strokeWidth="1" />
+                                  <text x={xOf(r.year)} y={220 - 10} textAnchor="middle" fill="#94a3b8" fontSize="10" fontFamily="monospace">
+                                    Y{r.year}
                                   </text>
                                 </g>
-                              );
-                            })}
-                            {zeroY >= padT && zeroY <= padT + ph && (
-                              <line x1={padL} y1={zeroY} x2={540 - padR} y2={zeroY} stroke="#f59e0b" strokeWidth="1.4" strokeDasharray="5 3" />
-                            )}
-                            <path d={`M ${staticPts}`} fill="none" stroke="#10b981" strokeWidth="2.5" />
-                            <path d={`M ${discPts}`} fill="none" stroke="#6366f1" strokeWidth="2.2" strokeDasharray="5 3" />
-                            {result.yearlyRows.map((r) => (
-                              <g key={r.year}>
-                                <circle cx={xOf(r.year)} cy={yOf(r.cumulativeCashFlowWan)} r="3.8" fill="#10b981" stroke="#fff" strokeWidth="1.2" />
-                                <circle cx={xOf(r.year)} cy={yOf(r.cumulativeDiscountedWan)} r="3" fill="#6366f1" stroke="#fff" strokeWidth="1" />
-                                <text x={xOf(r.year)} y={220 - 10} textAnchor="middle" fill="#94a3b8" fontSize="10" fontFamily="monospace">
-                                  Y{r.year}
-                                </text>
-                              </g>
-                            ))}
-                          </g>
-                        );
-                      })()}
-                    </svg>
+                              ))}
+                              {hoveredRow && (
+                                <ChartCrosshairSvgLayer
+                                  x={xOf(hoveredRow.year)}
+                                  padL={padL}
+                                  padR={padR}
+                                  padT={padT}
+                                  chartW={540}
+                                  plotH={ph}
+                                  dots={[
+                                    { y: yOf(hoveredRow.cumulativeCashFlowWan), color: '#10b981' },
+                                    { y: yOf(hoveredRow.cumulativeDiscountedWan), color: '#6366f1' },
+                                  ]}
+                                />
+                              )}
+                              <rect
+                                x={padL}
+                                y={padT}
+                                width={pw}
+                                height={ph}
+                                fill="transparent"
+                                className="cursor-crosshair"
+                                onMouseMove={(e) => {
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+                                  setHoveredCfYear(Math.round(ratio * result.horizonYears));
+                                }}
+                                onMouseLeave={() => setHoveredCfYear(null)}
+                              />
+                            </g>
+                          </svg>
+                        </div>
+                      );
+                    })()}
                   </section>
 
                   {/* Chart 2: Annual Revenue vs Cost Stacked Bars */}

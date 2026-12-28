@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Compass, Pause, Play, Sparkles } from 'lucide-react';
 import type { CalculatedSolution, MainTab, ThemeMode } from '../../types';
 import { truncateText } from '../../utils/svgExport';
+import { MagneticDotField } from '../ui/MagneticDotField';
 
 interface NeuralConstellationViewProps {
   solution: CalculatedSolution;
@@ -269,6 +270,9 @@ export const NeuralConstellationView: React.FC<NeuralConstellationViewProps> = R
 
   return (
     <div className="relative h-full min-h-[580px] flex flex-col rounded-2xl border-beam neural-stage overflow-hidden">
+      {/* Interactive Magnetic Soft-Surface Dot Matrix */}
+      <MagneticDotField dark={dark} />
+
       {/* Top Floating Micro Controls inside Stage */}
       <div className="absolute top-3.5 left-4 right-4 flex items-center justify-between gap-2 z-20 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-2.5">

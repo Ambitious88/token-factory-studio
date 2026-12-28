@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ArrowRight, Calculator, PiggyBank, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import type { BomCategory, CalculatedSolution, SolutionInput } from '../../types';
+import { DonutDrillDown, type DonutDrillCategory } from '../ui/DonutDrillDown';
+import { OdometerNumber } from '../ui/OdometerNumber';
+import { PrivacyIrisMask } from '../ui/PrivacyIris';
 
 interface TcoAnalysisViewProps {
   solution: CalculatedSolution;
@@ -26,7 +29,28 @@ export const TcoAnalysisView: React.FC<TcoAnalysisViewProps> = ({
   onOpenPriceBook,
   onOpenFactoryRoi,
 }) => {
-  const { input, tco, compute } = solution;
+  const { input, tco, compute, bom } = solution;
+
+  const capexDrillCategories = useMemo<DonutDrillCategory[]>(() => {
+    return CAT_META.map((cat) => {
+      const val = tco.capexByCategory[cat.key] ?? 0;
+      const children = bom
+        .filter((item) => item.category === cat.key && item.subtotalWan !== null && item.subtotalWan > 0)
+        .map((item) => ({
+          id: item.key,
+          label: item.name,
+          value: item.subtotalWan ?? 0,
+          sublabel: `${item.quantity} ${item.unit}`,
+        }));
+      return {
+        id: cat.key,
+        label: cat.label,
+        value: val,
+        color: cat.color,
+        children,
+      };
+    });
+  }, [bom, tco.capexByCategory]);
 
   if (!tco.hasPricing) {
     return (
@@ -162,18 +186,20 @@ export const TcoAnalysisView: React.FC<TcoAnalysisViewProps> = ({
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-4 shadow-xs">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
-            <span>CAPEX 硬件总投资</span>
-            <Wallet className="w-4 h-4 text-blue-600" />
+        <PrivacyIrisMask label="CAPEX 投资底价已脱敏" className="rounded-xl">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-4 shadow-xs h-full">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
+              <span>CAPEX 硬件总投资</span>
+              <Wallet className="w-4 h-4 text-blue-600" />
+            </div>
+            <div className="text-2xl font-bold font-mono text-slate-900 dark:text-white">
+              <OdometerNumber value={tco.capexWan} prefix="¥" /> <span className="text-xs font-medium text-slate-500">万</span>
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              单卡均摊投资约 ¥{(tco.capexWan / Math.max(1, compute.totalGpus)).toFixed(1)} 万/卡
+            </div>
           </div>
-          <div className="text-2xl font-bold font-mono text-slate-900 dark:text-white">
-            ¥{tco.capexWan.toLocaleString()} <span className="text-xs font-medium text-slate-500">万</span>
-          </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            单卡均摊投资约 ¥{(tco.capexWan / Math.max(1, compute.totalGpus)).toFixed(1)} 万/卡
-          </div>
-        </div>
+        </PrivacyIrisMask>
 
         <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-4 shadow-xs">
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5">
@@ -181,7 +207,7 @@ export const TcoAnalysisView: React.FC<TcoAnalysisViewProps> = ({
             <Calculator className="w-4 h-4 text-indigo-600" />
           </div>
           <div className="text-2xl font-bold font-mono text-slate-900 dark:text-white">
-            ¥{tco.totalTcoWan.toLocaleString()} <span className="text-xs font-medium text-slate-500">万</span>
+            <OdometerNumber value={tco.totalTcoWan} prefix="¥" /> <span className="text-xs font-medium text-slate-500">万</span>
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
             年电费 ¥{tco.annualPowerOpexWan}万 · 年维保 ¥{tco.annualOmOpexWan}万 · 月均 ¥{tco.monthlyTotalCostWan}万
@@ -194,7 +220,7 @@ export const TcoAnalysisView: React.FC<TcoAnalysisViewProps> = ({
             <TrendingDown className="w-4 h-4 text-blue-600 dark:text-blue-400" />
           </div>
           <div className="text-2xl font-bold font-mono text-blue-700 dark:text-blue-300">
-            ¥{tco.selfUnitCostRmb.toFixed(2)} <span className="text-xs font-medium">/ {tco.unitCostUnit}</span>
+            <OdometerNumber value={tco.selfUnitCostRmb} decimals={2} prefix="¥" /> <span className="text-xs font-medium">/ {tco.unitCostUnit}</span>
           </div>
           <div className="text-[11px] text-blue-600/80 dark:text-blue-300/80 mt-1">
             按{compute.workload.dailyCapacityLabel} {compute.workload.dailyCapacityValue}（有效 {input.dutyCycleHoursPerDay}h/天）
@@ -270,32 +296,14 @@ export const TcoAnalysisView: React.FC<TcoAnalysisViewProps> = ({
             </div>
           </div>
 
-          {/* CAPEX category breakdown */}
-          <div className="space-y-3">
-            {CAT_META.map((cat) => {
-              const val = tco.capexByCategory[cat.key] ?? 0;
-              const pct = tco.capexWan > 0 ? Math.round((val / tco.capexWan) * 1000) / 10 : 0;
-              return (
-                <div key={cat.key}>
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
-                      <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: cat.color }} />
-                      {cat.label}
-                    </span>
-                    <span className="font-mono text-slate-700 dark:text-slate-300">
-                      ¥{val.toLocaleString()} 万 <span className="text-slate-400 ml-1">({pct}%)</span>
-                    </span>
-                  </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{ width: `${Math.max(val > 0 ? 1.5 : 0, pct)}%`, backgroundColor: cat.color }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {/* Interactive CAPEX Drill-Down Donut */}
+          <DonutDrillDown
+            id="chart-tco-capex-donut"
+            categories={capexDrillCategories}
+            totalLabel="CAPEX 总投资"
+            unitPrefix="¥"
+            unitSuffix="万"
+          />
         </div>
 
         {/* Utilization Curve SVG Comparison */}

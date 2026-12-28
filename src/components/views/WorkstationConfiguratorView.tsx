@@ -121,10 +121,10 @@ export const WorkstationConfiguratorView: React.FC<WorkstationConfiguratorViewPr
   };
 
   return (
-    <div className="h-full overflow-y-auto px-4 pb-8 pt-2">
+    <div data-parallax-scroller className="h-full overflow-y-auto px-4 pb-8 pt-2">
       <div className="max-w-[1440px] mx-auto space-y-4">
         {/* Top Title Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div data-parallax-hero className="parallax-hero flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-amber-300">
               <Film className="w-3.5 h-3.5" />

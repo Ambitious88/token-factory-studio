@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import type { BomCategory, CalculatedSolution, ExportFormat } from '../../types';
 import { exportBomToCsv, exportToExcel } from '../../utils/exporters';
+import { DonutDrillDown, type DonutDrillCategory } from '../ui/DonutDrillDown';
+import { ArcBudgetGauge, GhostMeterBar } from '../ui/GhostMeterBar';
 
 interface BomAndInfraViewProps {
   solution: CalculatedSolution;
@@ -48,6 +50,52 @@ export const BomAndInfraView: React.FC<BomAndInfraViewProps> = ({
   const warnCount = diagnostics.filter((d) => d.level === 'warn').length;
   const errCount = diagnostics.filter((d) => d.level === 'error').length;
   const hasAnyPrice = tco.hasPricing;
+
+  const bomDrillCategories = useMemo<DonutDrillCategory[]>(() => {
+    const meta: { key: BomCategory; label: string; color: string }[] = [
+      { key: 'compute', label: '算力服务器', color: '#2563eb' },
+      { key: 'software', label: '软件与调度', color: '#8b5cf6' },
+      { key: 'network', label: '网络交换机', color: '#0284c7' },
+      { key: 'optics', label: '光模块与线缆', color: '#0891b2' },
+      { key: 'storage', label: '存储系统', color: '#4f46e5' },
+      { key: 'security', label: '安全与网管', color: '#e11d48' },
+      { key: 'mgmt', label: '网关与管理', color: '#059669' },
+      { key: 'infra', label: '机柜与配套', color: '#64748b' },
+    ];
+    return meta.map((m) => {
+      const items = bom.filter((b) => b.category === m.key);
+      if (hasAnyPrice) {
+        const val = tco.capexByCategory[m.key] ?? 0;
+        return {
+          id: m.key,
+          label: m.label,
+          value: val,
+          color: m.color,
+          children: items
+            .filter((it) => it.subtotalWan !== null && it.subtotalWan > 0)
+            .map((it) => ({
+              id: it.key,
+              label: it.name,
+              value: it.subtotalWan ?? 0,
+              sublabel: `${it.quantity} ${it.unit}`,
+            })),
+        };
+      }
+      const qtySum = items.reduce((s, it) => s + it.quantity, 0);
+      return {
+        id: m.key,
+        label: m.label,
+        value: qtySum,
+        color: m.color,
+        children: items.map((it) => ({
+          id: it.key,
+          label: it.name,
+          value: it.quantity,
+          sublabel: it.unit,
+        })),
+      };
+    });
+  }, [bom, hasAnyPrice, tco.capexByCategory]);
 
   const commitEdit = (key: string) => {
     const trimmed = editVal.trim();
@@ -282,6 +330,80 @@ export const BomAndInfraView: React.FC<BomAndInfraViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Real-time Residual Ghost Meter & Precision Arc Alert Gauges */}
+      {(() => {
+        const rackLimitTotal = Math.max(1, solution.racks.reduce((s, r) => s + r.powerLimitKw, 0));
+        const rackPowerUsed = Math.round(solution.racks.reduce((s, r) => s + r.totalPowerKw, 0) * 10) / 10;
+        const maxRackRatio = Math.max(
+          ...solution.racks.map((r) => r.totalPowerKw / Math.max(1, r.powerLimitKw)),
+          0
+        );
+        const usedU = solution.racks.reduce((s, r) => s + r.usedU, 0);
+        const totalU = Math.max(1, solution.racks.reduce((s, r) => s + r.heightU, 0));
+        const vramUsedEst = Math.min(
+          solution.compute.totalVramGB,
+          Math.round(solution.compute.totalVramGB * (solution.compute.vramUtilizationPct / 100))
+        );
+        return (
+          <div id="panel-bom-ghost-gauges" className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-3">
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                实时资源余量与残影监控（降配或量化后释放部分会保留发光残影）
+              </div>
+              <GhostMeterBar
+                label="集群 HBM 显存占用（含权重 + KV Cache）"
+                value={vramUsedEst}
+                max={solution.compute.totalVramGB}
+                unit="GB"
+                hint={`共 ${solution.compute.totalGpus} 卡 · 显存利用率 ${solution.compute.vramUtilizationPct}%`}
+              />
+              <GhostMeterBar
+                label="机柜群总供电负载 vs 机柜配电上限"
+                value={rackPowerUsed}
+                max={rackLimitTotal}
+                unit="kW"
+                hint={`共 ${solution.racks.length} 柜 · 平均单柜 ${(rackPowerUsed / Math.max(1, solution.racks.length)).toFixed(1)} kW`}
+              />
+            </div>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-4 shadow-xs grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <ArcBudgetGauge
+                label="最高单柜功率密度"
+                valueText={`${Math.round(maxRackRatio * 100)}%`}
+                ratio={maxRackRatio}
+                sublabel={`单柜上限 ${solution.racks[0]?.powerLimitKw ?? 15} kW`}
+              />
+              <ArcBudgetGauge
+                label="机柜群 U 位装载率"
+                valueText={`${usedU}/${totalU} U`}
+                ratio={usedU / totalU}
+                sublabel={`剩余 ${Math.max(0, totalU - usedU)} U 扩容空间`}
+                warnAt={0.8}
+                dangerAt={0.92}
+              />
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Interactive BOM Structure Drill-Down Donut */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-4 shadow-xs space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            {hasAnyPrice ? 'BOM 报价构成下钻分布（万元）' : 'BOM 硬件与软件数量结构下钻分布'}
+          </div>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            共 {bom.length} 类物料 · {hasAnyPrice ? `总计 ¥${tco.capexWan.toLocaleString()} 万` : '未填价模式按数量分布'}
+          </span>
+        </div>
+        <DonutDrillDown
+          id="chart-bom-drill-donut"
+          categories={bomDrillCategories}
+          totalLabel={hasAnyPrice ? 'BOM 总价' : '物料总数'}
+          unitPrefix={hasAnyPrice ? '¥' : ''}
+          unitSuffix={hasAnyPrice ? '万' : ' 件'}
+        />
+      </div>
 
       {/* Categorized Hardware BOM Table */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">

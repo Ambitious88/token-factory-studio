@@ -53,6 +53,7 @@ import { NetworkTopologySvg } from '../diagrams/NetworkTopologySvg';
 import { OverallArchitectureSvg } from '../diagrams/OverallArchitectureSvg';
 import { ServerExplodedSvg } from '../diagrams/ServerExplodedSvg';
 import { ModelMultiPicker, type PickerTabId } from '../ModelMultiPicker';
+import { AuroraTiltCard } from '../ui/AuroraTiltCard';
 import { AiAdvisorPanel } from './AiAdvisorPanel';
 
 export type WizardStep = 1 | 2 | 3 | 4;
@@ -223,10 +224,10 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
   };
 
   return (
-    <div className="h-full overflow-y-auto px-4 sm:px-6 pt-4 pb-28">
+    <div data-parallax-scroller className="h-full overflow-y-auto px-4 sm:px-6 pt-4 pb-28">
       <div className="max-w-5xl mx-auto space-y-4">
         {/* Top 4-Step Progress Bar */}
-        <div className="neu-capsule rounded-2xl p-2 flex items-center gap-1 sm:gap-2 overflow-x-auto">
+        <div data-parallax-hero className="parallax-hero neu-capsule rounded-2xl p-2 flex items-center gap-1 sm:gap-2 overflow-x-auto">
           {STEP_META.map((item, idx) => {
             const active = step === item.step;
             const done = step > item.step;
@@ -291,6 +292,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
               catalog={catalog}
               currentInput={input}
               onApplyRecommendation={onApplyAiRecommendation}
+              onUndoApply={(prevSnap) => onUpdate(prevSnap)}
             />
 
             {/* Compact Manual Scenario Picker */}
@@ -304,9 +306,11 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
                   const acc = SCENARIO_ACCENT[sc.id];
                   const selected = activeScenarioId === sc.id;
                   return (
-                    <button
+                    <AuroraTiltCard
                       key={sc.id}
-                      type="button"
+                      as="button"
+                      accent={selected ? 'amber' : 'blue'}
+                      maxTiltDeg={4.5}
                       onClick={() =>
                         onUpdate({
                           ...sc.buildPatch(input),
@@ -314,7 +318,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
                           manualServerCount: null,
                         })
                       }
-                      className={`neural-card rounded-2xl p-3 text-left transition-all cursor-pointer flex flex-col gap-1.5 hover:-translate-y-0.5 ${
+                      className={`neural-card rounded-2xl p-3 text-left cursor-pointer flex flex-col gap-1.5 ${
                         selected ? acc.ring : 'hover:border-slate-300 dark:hover:border-white/20'
                       }`}
                     >
@@ -342,7 +346,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
                       <div className="text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
                         默认：<span className={`font-semibold ${acc.icon}`}>{sc.recommendedModelLabel}</span>
                       </div>
-                    </button>
+                    </AuroraTiltCard>
                   );
                 })}
               </div>
@@ -937,7 +941,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
 
             {/* 4 Executive Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              <div className="neural-card rounded-2xl p-4 space-y-1">
+              <AuroraTiltCard accent="blue" className="neural-card rounded-2xl p-4 space-y-1">
                 <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">硬件规模</div>
                 <div className="text-2xl font-bold font-mono text-slate-900 dark:text-white">
                   {compute.totalGpuServers} <span className="text-sm font-medium text-slate-500">台</span> · {compute.totalGpus} <span className="text-sm font-medium text-slate-500">卡</span>
@@ -945,8 +949,8 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
                   {compute.server.gpuModel} · 共 {(compute.totalVramGB / 1024).toFixed(1)} TB 显存
                 </div>
-              </div>
-              <div className="neural-card rounded-2xl p-4 space-y-1">
+              </AuroraTiltCard>
+              <AuroraTiltCard accent="emerald" className="neural-card rounded-2xl p-4 space-y-1">
                 <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   {compute.isMultiModel ? '主模型基准日产出' : '每天大概能产出'}
                 </div>
@@ -956,9 +960,9 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
                   {compute.workload.primaryThroughputValue} · {compute.workload.latencyValue}
                 </div>
-              </div>
+              </AuroraTiltCard>
               {tco.hasPricing ? (
-                <div className="neural-card rounded-2xl p-4 space-y-1">
+                <AuroraTiltCard accent="amber" className="neural-card rounded-2xl p-4 space-y-1">
                   <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">预估投资与单价</div>
                   <div className="text-2xl font-bold font-mono text-blue-700 dark:text-sky-300">
                     ¥{tco.capexWan.toLocaleString()} <span className="text-sm font-medium">万</span>
@@ -968,9 +972,9 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
                       ? `硬件 ¥${tco.hardwareCapexWan.toLocaleString()}万 + 软件 ¥${tco.softwareCapexWan.toLocaleString()}万`
                       : `自建 ¥${tco.selfUnitCostRmb.toFixed(2)}/${tco.unitCostUnit} · ${tco.savingsPct >= 0 ? `较云端省 ${tco.savingsPct}%` : `高于云端 ${Math.abs(tco.savingsPct)}%`}`}
                   </div>
-                </div>
+                </AuroraTiltCard>
               ) : (
-                <div className="neural-card rounded-2xl p-4 space-y-1">
+                <AuroraTiltCard accent="indigo" className="neural-card rounded-2xl p-4 space-y-1">
                   <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">组网与存储配套</div>
                   <div className="text-2xl font-bold font-mono text-blue-700 dark:text-sky-300">
                     {solution.network.totalSwitches} <span className="text-sm font-medium">交换机</span> · {solution.storage.totalUsableTB} <span className="text-sm font-medium">TB</span>
@@ -978,9 +982,9 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
                     {solution.network.computePlane.fabricLabel} · 冷启动 ~{solution.storage.modelColdStartSec}s
                   </div>
-                </div>
+                </AuroraTiltCard>
               )}
-              <div className="neural-card rounded-2xl p-4 space-y-1">
+              <AuroraTiltCard accent="rose" className="neural-card rounded-2xl p-4 space-y-1">
                 <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">机房配套需求</div>
                 <div className="text-2xl font-bold font-mono text-indigo-700 dark:text-violet-300">
                   {dcInfra.totalRacks} <span className="text-sm font-medium">柜</span> · {dcInfra.totalItTypicalPowerKw} <span className="text-sm font-medium">kW</span>
@@ -988,7 +992,7 @@ export const GuidedWizardView: React.FC<GuidedWizardViewProps> = React.memo(({
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
                   {dcInfra.coolingType === 'liquid' ? '液冷' : '风冷'} · 占地约 {dcInfra.estimatedAreaSqm} m²
                 </div>
-              </div>
+              </AuroraTiltCard>
             </div>
 
             {/* Traffic-Light Health Card */}

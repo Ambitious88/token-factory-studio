@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import type { ThemeMode } from '../types';
+import { parallaxRuntimeState } from '../utils/parallax';
 
 interface NeuralBackgroundProps {
   enabled: boolean;
@@ -12,6 +13,7 @@ interface Particle {
   vx: number;
   vy: number;
   r: number;
+  depth: number; // 0.35 (far) .. 1.0 (near) for 3D scroll parallax
   colorIdx: number;
   phase: number;
 }
@@ -57,15 +59,19 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = React.memo(({ e
       : ['rgba(239, 68, 68, ', 'rgba(37, 99, 235, ', 'rgba(217, 119, 6, '];
 
     const count = Math.min(28, Math.max(18, Math.floor((width * height) / 55000)));
-    const particles: Particle[] = Array.from({ length: count }, (_, i) => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.48,
-      vy: (Math.random() - 0.5) * 0.48,
-      r: 1.4 + Math.random() * 2.1,
-      colorIdx: i % 3,
-      phase: Math.random() * Math.PI * 2,
-    }));
+    const particles: Particle[] = Array.from({ length: count }, (_, i) => {
+      const depth = 0.35 + Math.random() * 0.65;
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.48 * depth,
+        vy: (Math.random() - 0.5) * 0.48 * depth,
+        r: (1.2 + Math.random() * 1.9) * (0.7 + depth * 0.35),
+        depth,
+        colorIdx: i % 3,
+        phase: Math.random() * Math.PI * 2,
+      };
+    });
 
     const ripples: Ripple[] = [];
     const pointer = { x: -9999, y: -9999 };
@@ -101,63 +107,87 @@ export const NeuralBackground: React.FC<NeuralBackgroundProps> = React.memo(({ e
       tick += 0.04;
       ctx.clearRect(0, 0, width, height);
 
-      // Update particle motion
-      for (const p of particles) {
-        const dxp = pointer.x - p.x;
-        const dyp = pointer.y - p.y;
-        const dp = Math.hypot(dxp, dyp);
-        if (dp < 170 && dp > 1) {
-          p.x -= (dxp / dp) * 0.22;
-          p.y -= (dyp / dp) * 0.22;
-        }
+      const scrollParallaxActive = parallaxRuntimeState.enabled;
+      const scrollY = scrollParallaxActive ? parallaxRuntimeState.scrollY : 0;
+      const ptrTiltX = scrollParallaxActive ? parallaxRuntimeState.pointerX : 0;
+      const wrapW = width + 20;
+      const wrapH = height + 20;
+
+      // Update base particle motion and compute 3D depth-projected render coordinates
+      const renderX = new Float32Array(particles.length);
+      const renderY = new Float32Array(particles.length);
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
         p.x += p.vx;
         p.y += p.vy;
         if (p.x < -10) p.x = width + 10;
         if (p.x > width + 10) p.x = -10;
         if (p.y < -10) p.y = height + 10;
         if (p.y > height + 10) p.y = -10;
+
+        const shiftedX = p.x - ptrTiltX * 18 * p.depth;
+        const shiftedY = p.y - scrollY * 0.28 * p.depth;
+        const rx = ((((shiftedX + 10) % wrapW) + wrapW) % wrapW) - 10;
+        const ry = ((((shiftedY + 10) % wrapH) + wrapH) % wrapH) - 10;
+
+        const dxp = pointer.x - rx;
+        const dyp = pointer.y - ry;
+        const dp = Math.hypot(dxp, dyp);
+        if (dp < 170 && dp > 1) {
+          p.x -= (dxp / dp) * 0.22 * p.depth;
+          p.y -= (dyp / dp) * 0.22 * p.depth;
+        }
+        renderX[i] = rx;
+        renderY[i] = ry;
       }
 
       // Draw synaptic filament web
       ctx.lineWidth = 0.9;
       for (let i = 0; i < particles.length; i++) {
         const a = particles[i];
+        const ax = renderX[i];
+        const ay = renderY[i];
         for (let j = i + 1; j < particles.length; j++) {
-          const b = particles[j];
-          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          const bx = renderX[j];
+          const by = renderY[j];
+          const d = Math.hypot(ax - bx, ay - by);
           if (d < maxDist) {
-            const alpha = (1 - d / maxDist) * (isDark ? 0.34 : 0.24);
+            const depthWeight = 0.55 + 0.45 * Math.min(a.depth, particles[j].depth);
+            const alpha = (1 - d / maxDist) * (isDark ? 0.34 : 0.24) * depthWeight;
             ctx.strokeStyle = `${colors[a.colorIdx]}${alpha.toFixed(3)})`;
             ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
+            ctx.moveTo(ax, ay);
+            ctx.lineTo(bx, by);
             ctx.stroke();
           }
         }
-        const dm = Math.hypot(a.x - pointer.x, a.y - pointer.y);
+        const dm = Math.hypot(ax - pointer.x, ay - pointer.y);
         if (dm < 165) {
           const alpha = (1 - dm / 165) * (isDark ? 0.56 : 0.42);
           ctx.strokeStyle = `${colors[0]}${alpha.toFixed(3)})`;
           ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
+          ctx.moveTo(ax, ay);
           ctx.lineTo(pointer.x, pointer.y);
           ctx.stroke();
         }
       }
 
       // Draw glowing particle nodes with soft bokeh halos
-      for (const p of particles) {
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const px = renderX[i];
+        const py = renderY[i];
         const pulse = 0.72 + 0.28 * Math.sin(tick * 2.2 + p.phase);
-        const alpha = (isDark ? 0.88 : 0.62) * pulse;
+        const alpha = (isDark ? 0.88 : 0.62) * pulse * (0.6 + 0.4 * p.depth);
         ctx.fillStyle = `${colors[p.colorIdx]}${alpha.toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.arc(px, py, p.r, 0, Math.PI * 2);
         ctx.fill();
 
         if (p.r > 2.0) {
           ctx.fillStyle = `${colors[p.colorIdx]}${(alpha * (isDark ? 0.24 : 0.14)).toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * 3.4, 0, Math.PI * 2);
+          ctx.arc(px, py, p.r * 3.4, 0, Math.PI * 2);
           ctx.fill();
         }
       }

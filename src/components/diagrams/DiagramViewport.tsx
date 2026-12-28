@@ -1,7 +1,11 @@
-import React, { useRef, useState } from 'react';
-import { Check, Copy, Download, Image as ImageIcon, Maximize2, Moon, Pause, Play, Sun, ZoomIn, ZoomOut } from 'lucide-react';
-import type { ThemeMode } from '../../types';
+import React, { useEffect, useRef, useState } from 'react';
+import { Crosshair, Download, Image as ImageIcon, Maximize2, Moon, Pause, Play, Search, Sun, ZoomIn, ZoomOut } from 'lucide-react';
+import type { AiSettingsState, CalculatedSolution, ThemeMode } from '../../types';
 import { copySvgAsPngToClipboard, downloadSvgAsPng, downloadSvgElement } from '../../utils/svgExport';
+import { CopyDoneButton } from '../ui/CopyDoneButton';
+import { DiagramOpticalLoupe } from '../ui/DiagramOpticalLoupe';
+import { DiagramRegionAsk } from '../ui/DiagramRegionAsk';
+import { DownloadRingButton } from '../ui/DownloadRingButton';
 
 export interface HoverInfo {
   title: string;
@@ -18,6 +22,8 @@ interface DiagramViewportProps {
   onToggleTheme: () => void;
   animateFlow?: boolean;
   onToggleAnimateFlow?: () => void;
+  solution?: CalculatedSolution;
+  aiSettings?: AiSettingsState;
   toolbarExtras?: React.ReactNode;
   hoverInfo?: HoverInfo | null;
   children: (
@@ -33,25 +39,54 @@ export const DiagramViewport: React.FC<DiagramViewportProps> = ({
   onToggleTheme,
   animateFlow,
   onToggleAnimateFlow,
+  solution,
+  aiSettings,
   toolbarExtras,
   hoverInfo,
   children,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const canvasAreaRef = useRef<HTMLDivElement | null>(null);
   const [internalHover, setInternalHover] = useState<HoverInfo | null>(null);
   const activeHover = hoverInfo !== undefined ? hoverInfo : internalHover;
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
-  const [copied, setCopied] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [loupePinned, setLoupePinned] = useState(false);
+  const [altHeld, setAltHeld] = useState(false);
+  const [loupeMag, setLoupeMag] = useState<number>(2.6);
+  const [regionAskActive, setRegionAskActive] = useState(false);
+
+  const loupeActive = !regionAskActive && (loupePinned || altHeld);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') setAltHeld(true);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') setAltHeld(false);
+    };
+    const onBlur = () => setAltHeld(false);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, []);
 
   const handleWheel = (e: React.WheelEvent) => {
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
       const delta = e.deltaY > 0 ? -0.1 : 0.1;
       setZoom((z) => Math.max(0.5, Math.min(2.2, Math.round((z + delta) * 100) / 100)));
+    } else if (loupeActive) {
+      e.preventDefault();
+      const step = e.deltaY > 0 ? -0.4 : 0.4;
+      setLoupeMag((m) => Math.max(1.8, Math.min(4.0, Math.round((m + step) * 10) / 10)));
     }
   };
 
@@ -78,17 +113,12 @@ export const DiagramViewport: React.FC<DiagramViewportProps> = ({
 
   const handleExportPng = async () => {
     if (!svgRef.current) return;
-    setExporting(true);
-    try {
-      await downloadSvgAsPng(
-        svgRef.current,
-        `${filePrefix}.png`,
-        2.5,
-        theme === 'dark' ? '#0f172a' : '#ffffff'
-      );
-    } finally {
-      setExporting(false);
-    }
+    await downloadSvgAsPng(
+      svgRef.current,
+      `${filePrefix}.png`,
+      2.5,
+      theme === 'dark' ? '#0f172a' : '#ffffff'
+    );
   };
 
   const handleExportSvg = () => {
@@ -96,13 +126,9 @@ export const DiagramViewport: React.FC<DiagramViewportProps> = ({
     downloadSvgElement(svgRef.current, `${filePrefix}.svg`);
   };
 
-  const handleCopy = async () => {
-    if (!svgRef.current) return;
-    const ok = await copySvgAsPngToClipboard(svgRef.current, theme === 'dark' ? '#0f172a' : '#ffffff');
-    if (ok) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    }
+  const handleCopy = async (): Promise<boolean> => {
+    if (!svgRef.current) return false;
+    return copySvgAsPngToClipboard(svgRef.current, theme === 'dark' ? '#0f172a' : '#ffffff');
   };
 
   const isDark = theme === 'dark';
@@ -150,6 +176,64 @@ export const DiagramViewport: React.FC<DiagramViewportProps> = ({
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
 
+          {/* Point-Ask Region AI Clinic Toggle */}
+          <button
+            type="button"
+            id="btn-diagram-region-ask"
+            onClick={() => {
+              setRegionAskActive((v) => {
+                const next = !v;
+                if (next) setLoupePinned(false);
+                return next;
+              });
+            }}
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-all cursor-pointer ${
+              regionAskActive
+                ? 'border-amber-500 bg-amber-500 text-slate-950 font-bold shadow-xs'
+                : 'border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-amber-400'
+            }`}
+            title="开启「圈选提问」：在架构图上框选任意区域，直接向 AI 提问该模块的瓶颈与降本建议"
+          >
+            <Crosshair className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{regionAskActive ? '退出圈选' : '圈选提问'}</span>
+          </button>
+
+          {/* Optical Loupe Toggle & Magnification Pill */}
+          <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 overflow-hidden">
+            <button
+              type="button"
+              id="btn-diagram-loupe"
+              onClick={() => setLoupePinned((v) => !v)}
+              className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                loupeActive
+                  ? 'bg-amber-500 text-slate-950 font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+              title="开启/关闭光学放大镜（或任意时刻按住 Alt 键临时检视细节，滚轮调倍率）"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">光学镜</span>
+            </button>
+            {loupeActive && (
+              <div className="flex items-center border-l border-amber-600/30 bg-amber-500/12 px-1 gap-0.5">
+                {[2.0, 2.6, 3.6].map((mag) => (
+                  <button
+                    key={mag}
+                    type="button"
+                    onClick={() => setLoupeMag(mag)}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold cursor-pointer ${
+                      Math.abs(loupeMag - mag) < 0.15
+                        ? 'bg-slate-900 text-amber-300 dark:bg-amber-400 dark:text-slate-950'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {mag}×
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Flow animation toggle */}
           {onToggleAnimateFlow && (
             <button
@@ -178,37 +262,39 @@ export const DiagramViewport: React.FC<DiagramViewportProps> = ({
           </button>
 
           {/* Copy / Export */}
+          <CopyDoneButton
+            onCopy={handleCopy}
+            label="复制"
+            doneLabel="已复制"
+            compactText
+            title="复制架构图高清 PNG 到剪贴板"
+            className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+          />
           <button
-            onClick={handleCopy}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-            title="复制图片到剪贴板"
-          >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{copied ? '已复制' : '复制'}</span>
-          </button>
-          <button
+            type="button"
             onClick={handleExportSvg}
-            className="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>SVG</span>
           </button>
-          <button
+          <DownloadRingButton
             onClick={handleExportPng}
-            disabled={exporting}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-medium shadow-xs disabled:opacity-60"
-          >
-            <ImageIcon className="w-3.5 h-3.5" />
-            <span>{exporting ? '生成中' : 'PNG 高清'}</span>
-          </button>
+            icon={<ImageIcon className="w-3.5 h-3.5" />}
+            label="PNG 高清"
+            busyLabel="生成中"
+            doneLabel="已保存"
+            className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-medium shadow-xs"
+          />
         </div>
       </div>
 
       {/* Canvas Area */}
       <div
+        ref={canvasAreaRef}
         className={`relative flex-1 overflow-hidden select-none flex items-center justify-center p-4 ${
           isDark ? 'canvas-grid-dark' : 'canvas-grid-light'
-        } ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        } ${loupeActive ? 'cursor-crosshair' : dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -225,6 +311,26 @@ export const DiagramViewport: React.FC<DiagramViewportProps> = ({
             {children(svgRef, setInternalHover)}
           </div>
         </div>
+
+        {/* Curved-Glass Optical Inspection Loupe */}
+        <DiagramOpticalLoupe
+          active={loupeActive}
+          magnification={loupeMag}
+          svgRef={svgRef}
+          containerRef={canvasAreaRef}
+          snapshotKey={`${title}-${filePrefix}-${theme}-${zoom}`}
+          isDark={isDark}
+        />
+
+        {/* Point-Ask Region AI Clinic */}
+        <DiagramRegionAsk
+          active={regionAskActive}
+          diagramTitle={title}
+          solution={solution}
+          aiSettings={aiSettings}
+          containerRef={canvasAreaRef}
+          onCloseMode={() => setRegionAskActive(false)}
+        />
 
         {/* Floating Hover Inspector Card */}
         {activeHover && (
@@ -260,7 +366,7 @@ export const DiagramViewport: React.FC<DiagramViewportProps> = ({
       </div>
       <div className="no-print flex items-center justify-between px-3.5 py-1.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 text-[10.5px] text-slate-500 dark:text-slate-400">
         <span>悬浮任意节点或设备可查看详细工程参数</span>
-        <span>拖拽画布平移 · Ctrl + 滚轮缩放 · 右上角支持高清 PNG/SVG 导出</span>
+        <span>按住 Alt 或点「光学镜」局部高清放大 · 拖拽平移 · Ctrl + 滚轮缩放</span>
       </div>
     </div>
   );

@@ -1,10 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight,
   Bot,
-  Loader2,
   Send,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -16,6 +13,8 @@ import type {
   AiSettingsState,
   SolutionInput,
 } from '../../types';
+import { AiApprovalGate } from '../ui/AiApprovalGate';
+import { AiHonestThinking, type ThinkingStepItem } from '../ui/AiHonestThinking';
 
 interface AiAdvisorPanelProps {
   messages: AiChatMessage[];
@@ -24,6 +23,7 @@ interface AiAdvisorPanelProps {
   catalog: CatalogData;
   currentInput: SolutionInput;
   onApplyRecommendation: (rec: AiRecommendation, target: 'summary' | 'step2') => void;
+  onUndoApply?: (previousSnapshot: SolutionInput) => void;
   compact?: boolean;
 }
 
@@ -34,6 +34,13 @@ const SAMPLE_PROMPTS = [
   '政务信创中心，要求国产昇腾芯片和等保三级物理隔离',
 ];
 
+const THINKING_PLAN = [
+  { id: 'parse', label: '解析业务规模、并发预期与预算边界' },
+  { id: 'model', label: '匹配主力与多模态混部模型及显存开销' },
+  { id: 'infra', label: '校验算力节点、散热方式与等保安全隔离' },
+  { id: 'pack', label: '生成可审阅的架构变更配置卡' },
+];
+
 export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   messages,
   onMessagesChange,
@@ -41,14 +48,42 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
   catalog,
   currentInput,
   onApplyRecommendation,
+  onUndoApply,
   compact = false,
 }) => {
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(false);
+  const [thinkingSteps, setThinkingSteps] = useState<ThinkingStepItem[]>([]);
+  const [thinkingTotalMs, setThinkingTotalMs] = useState(0);
+
+  const cancelledRef = useRef(false);
+  const timerRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearInterval(timerRef.current);
+    };
+  }, []);
 
   const activeProvider =
     aiSettings.providers.find((p) => p.id === aiSettings.activeProviderId) ?? aiSettings.providers[0];
   const cloudReady = isProviderConfigured(activeProvider);
+
+  const stopThinkingClock = () => {
+    if (timerRef.current) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = 0;
+    }
+  };
+
+  const handleStop = () => {
+    cancelledRef.current = true;
+    stopThinkingClock();
+    setLoading(false);
+    setThinkingSteps((prev) =>
+      prev.map((s) => (s.status === 'active' ? { ...s, status: 'pending' } : s))
+    );
+  };
 
   const handleSend = async (rawText?: string) => {
     const text = (rawText ?? draft).trim();
@@ -64,9 +99,50 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
     onMessagesChange(nextHistory);
     setDraft('');
     setLoading(true);
+    cancelledRef.current = false;
+
+    const startedAt = performance.now();
+    setThinkingTotalMs(0);
+    setThinkingSteps(
+      THINKING_PLAN.map((p, idx) => ({
+        id: p.id,
+        label: p.label,
+        status: idx === 0 ? 'active' : 'pending',
+      }))
+    );
+
+    stopThinkingClock();
+    timerRef.current = window.setInterval(() => {
+      const elapsed = performance.now() - startedAt;
+      setThinkingTotalMs(elapsed);
+      const stageIdx = Math.min(THINKING_PLAN.length - 1, Math.floor(elapsed / 380));
+      setThinkingSteps(
+        THINKING_PLAN.map((p, idx) => ({
+          id: p.id,
+          label: p.label,
+          status: idx < stageIdx ? 'done' : idx === stageIdx ? 'active' : 'pending',
+          durationMs: idx < stageIdx ? 380 : idx === stageIdx ? Math.max(80, elapsed - idx * 380) : undefined,
+        }))
+      );
+    }, 90);
 
     try {
       const res = await analyzeBusinessScenarioWithAi(nextHistory, catalog, currentInput, aiSettings);
+      if (cancelledRef.current) return;
+
+      const finalElapsed = Math.max(240, performance.now() - startedAt);
+      stopThinkingClock();
+      setThinkingTotalMs(finalElapsed);
+      const perStep = Math.round(finalElapsed / THINKING_PLAN.length);
+      setThinkingSteps(
+        THINKING_PLAN.map((p) => ({
+          id: p.id,
+          label: p.label,
+          status: 'done',
+          durationMs: perStep,
+        }))
+      );
+
       const botMsg: AiChatMessage = {
         id: `msg-a-${Date.now()}`,
         role: 'assistant',
@@ -76,6 +152,9 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       };
       onMessagesChange([...nextHistory, botMsg]);
     } catch (err) {
+      if (cancelledRef.current) return;
+      stopThinkingClock();
+      setThinkingSteps([]);
       const errMsg: AiChatMessage = {
         id: `msg-e-${Date.now()}`,
         role: 'assistant',
@@ -85,13 +164,13 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
       };
       onMessagesChange([...nextHistory, errMsg]);
     } finally {
+      stopThinkingClock();
       setLoading(false);
     }
   };
 
   return (
     <div className={`neural-card border-beam rounded-2xl overflow-hidden flex flex-col ${compact ? 'h-full' : ''}`}>
-      {/* Header */}
       <div className="px-4 py-3 border-b border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 text-white flex items-center justify-center shrink-0">
@@ -111,7 +190,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               </span>
             </div>
             <div className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-              用白话描述人数、业务、预算与内外网要求，自动为你选好后面所有方案参数
+              用白话描述人数、业务、预算与内外网要求，先审批变更差异再一键写入方案
             </div>
           </div>
         </div>
@@ -119,7 +198,10 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
           {messages.length > 0 && (
             <button
               type="button"
-              onClick={() => onMessagesChange([])}
+              onClick={() => {
+                onMessagesChange([]);
+                setThinkingSteps([]);
+              }}
               className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
               title="清空对话"
             >
@@ -129,8 +211,7 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
         </div>
       </div>
 
-      {/* Chat Transcript */}
-      <div className={`p-3.5 space-y-3 overflow-y-auto ${compact ? 'flex-1 min-h-0' : 'max-h-[300px] min-h-[160px]'}`}>
+      <div className={`p-3.5 space-y-3 overflow-y-auto ${compact ? 'flex-1 min-h-0' : 'max-h-[340px] min-h-[160px]'}`}>
         {messages.length === 0 ? (
           <div className="space-y-3">
             <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -169,81 +250,29 @@ export const AiAdvisorPanel: React.FC<AiAdvisorPanelProps> = ({
               </div>
 
               {m.recommendation && (
-                <div className="w-full max-w-[96%] rounded-xl border border-indigo-200/90 dark:border-indigo-500/40 bg-indigo-50/70 dark:bg-indigo-950/35 p-3 space-y-2.5 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                      AI 推荐方案配置卡
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/70 text-[9.5px] font-mono text-indigo-700 dark:text-indigo-300">
-                      {m.recommendation.source === 'cloud' ? '云端大模型生成' : '本地规则引擎'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                    <div className="rounded-lg bg-white/75 dark:bg-slate-900/60 px-2.5 py-1.5">
-                      <div className="text-[9.5px] text-slate-400">推荐模型</div>
-                      <div className="font-semibold text-slate-900 dark:text-white truncate">
-                        {catalog.models.find((item) => item.id === m.recommendation!.modelId)?.name.split('(')[0].trim()}
-                        {m.recommendation.additionalModels.length > 0 && ` +${m.recommendation.additionalModels.length}混部`}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-white/75 dark:bg-slate-900/60 px-2.5 py-1.5">
-                      <div className="text-[9.5px] text-slate-400">算力规格</div>
-                      <div className="font-semibold text-slate-900 dark:text-white truncate">
-                        {m.recommendation.manualServerCount ?? 4}台 · {catalog.servers.find((s) => s.id === m.recommendation!.serverId)?.gpuModel}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-white/75 dark:bg-slate-900/60 px-2.5 py-1.5">
-                      <div className="text-[9.5px] text-slate-400">散热方式</div>
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {m.recommendation.coolingType === 'liquid' ? '高密液冷' : '普通风冷'}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-white/75 dark:bg-slate-900/60 px-2.5 py-1.5">
-                      <div className="text-[9.5px] text-slate-400">安全边界</div>
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {m.recommendation.networkBoundaryMode === 'air_gapped'
-                          ? '等保三级气隙'
-                          : m.recommendation.networkBoundaryMode === 'dmz_hybrid'
-                          ? 'DMZ 内外网'
-                          : '纯内网'}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                    <button
-                      type="button"
-                      id="btn-ai-apply-summary"
-                      onClick={() => onApplyRecommendation(m.recommendation!, 'summary')}
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white dark:bg-amber-400 dark:hover:bg-amber-300 dark:text-slate-950 text-[11px] font-bold shadow-xs cursor-pointer"
-                    >
-                      <span>一键应用并直达总览</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      id="btn-ai-apply-step"
-                      onClick={() => onApplyRecommendation(m.recommendation!, 'step2')}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-indigo-300 dark:border-indigo-600 bg-white/80 dark:bg-slate-900/60 text-[11px] font-semibold text-indigo-700 dark:text-indigo-200 hover:opacity-90 cursor-pointer"
-                    >
-                      <SlidersHorizontal className="w-3 h-3" />
-                      <span>应用并逐步微调</span>
-                    </button>
-                  </div>
-                </div>
+                <AiApprovalGate
+                  recommendation={m.recommendation}
+                  currentInput={currentInput}
+                  catalog={catalog}
+                  onApprove={onApplyRecommendation}
+                  onUndoApply={onUndoApply}
+                />
               )}
             </div>
           ))
         )}
-        {loading && (
-          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500 dark:text-amber-400" />
-            <span>正在分析业务需求并匹配最合理的硬件与安全架构…</span>
-          </div>
+
+        {(loading || thinkingSteps.length > 0) && (
+          <AiHonestThinking
+            active={loading}
+            steps={thinkingSteps}
+            totalMs={thinkingTotalMs}
+            providerLabel={cloudReady ? activeProvider.name : '本地规则引擎'}
+            onStop={handleStop}
+          />
         )}
       </div>
 
-      {/* Input Box */}
       <form
         onSubmit={(e) => {
           e.preventDefault();

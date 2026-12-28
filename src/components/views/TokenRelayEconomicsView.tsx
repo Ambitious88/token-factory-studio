@@ -34,6 +34,12 @@ import type {
   TokenRelayConfig,
   TokenTrafficPattern,
 } from '../../types';
+import { AuroraTiltCard } from '../ui/AuroraTiltCard';
+import { ChartCrosshairSvgLayer, ChartCrosshairTooltip } from '../ui/ChartCrosshairOverlay';
+import { CopyDoneButton } from '../ui/CopyDoneButton';
+import { NumberScrubInput } from '../ui/NumberScrubInput';
+import { OdometerNumber } from '../ui/OdometerNumber';
+import { PrivacyIrisMask } from '../ui/PrivacyIris';
 
 interface TokenRelayEconomicsViewProps {
   config: TokenRelayConfig;
@@ -136,10 +142,10 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
   };
 
   return (
-    <div className="h-full overflow-y-auto px-4 pb-8 pt-2">
+    <div data-parallax-scroller className="h-full overflow-y-auto px-4 pb-8 pt-2">
       <div className="max-w-[1440px] mx-auto space-y-4">
         {/* Header Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div data-parallax-hero className="parallax-hero flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
               <Coins className="w-3.5 h-3.5" />
@@ -280,22 +286,22 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                   <div className="grid grid-cols-2 gap-2 text-[11px]">
                     <label className="block">
                       <span className="text-slate-500 dark:text-slate-400">研发/Agent 数</span>
-                      <input
-                        type="number"
-                        min={1}
+                      <NumberScrubInput
+                        min={0}
+                        step={10}
                         value={config.agentUsers}
-                        onChange={(e) => onUpdate({ agentUsers: Math.max(0, Number(e.target.value) || 0) })}
-                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                        onChange={(v) => onUpdate({ agentUsers: Math.max(0, Math.round(v ?? 0)) })}
+                        className="mt-0.5"
                       />
                     </label>
                     <label className="block">
                       <span className="text-slate-500 dark:text-slate-400">日均任务调用次</span>
-                      <input
-                        type="number"
-                        min={1}
+                      <NumberScrubInput
+                        min={0}
+                        step={5}
                         value={config.agentCallsPerDay}
-                        onChange={(e) => onUpdate({ agentCallsPerDay: Math.max(0, Number(e.target.value) || 0) })}
-                        className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1 font-mono text-xs"
+                        onChange={(v) => onUpdate({ agentCallsPerDay: Math.max(0, Math.round(v ?? 0)) })}
+                        className="mt-0.5"
                       />
                     </label>
                     <label className="block">
@@ -594,22 +600,15 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <label className="block">
                     <span className="text-slate-500 dark:text-slate-400">一次性硬件投入 (万元)</span>
-                    <input
+                    <NumberScrubInput
                       id="input-relay-local-capex"
-                      type="number"
-                      min="0"
-                      step="5"
-                      placeholder="留空不显示本地报价"
-                      value={config.localCapexWan ?? ''}
-                      onChange={(e) => {
-                        const raw = e.target.value.trim();
-                        if (!raw) onUpdate({ localCapexWan: null });
-                        else {
-                          const n = Number(raw);
-                          if (Number.isFinite(n) && n >= 0) onUpdate({ localCapexWan: n === 0 ? null : n });
-                        }
-                      }}
-                      className="mt-0.5 w-full rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-2 py-1.5 font-mono text-xs"
+                      nullable
+                      min={0}
+                      step={5}
+                      placeholder="留空不显示（可拖拽/输入算式）"
+                      value={config.localCapexWan}
+                      onChange={(v) => onUpdate({ localCapexWan: v })}
+                      className="mt-0.5"
                     />
                   </label>
                   <label className="block">
@@ -828,13 +827,28 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                       <Sparkles className="w-3.5 h-3.5" />
                       客户汇报话术与 AI 评估 · {aiPitch.providerName}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setAiPitch(null)}
-                      className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-                    >
-                      收起
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <CopyDoneButton
+                        label="复制话术"
+                        doneLabel="已复制"
+                        onCopy={async () => {
+                          try {
+                            await navigator.clipboard.writeText(aiPitch.content);
+                            return true;
+                          } catch {
+                            return false;
+                          }
+                        }}
+                        className="px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-slate-900 text-[10.5px] font-medium text-slate-600 dark:text-slate-300 hover:border-indigo-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setAiPitch(null)}
+                        className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                      >
+                        收起
+                      </button>
+                    </div>
                   </div>
                   <div className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                     {aiPitch.content}
@@ -848,7 +862,7 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
               <div className="neural-card rounded-2xl p-3.5">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">月总 Token 消耗</div>
                 <div className="text-xl font-bold font-mono text-slate-900 dark:text-white mt-0.5">
-                  {result.totalMonthlyBillion} <span className="text-xs font-normal text-slate-500">亿/月</span>
+                  <OdometerNumber value={result.totalMonthlyBillion} /> <span className="text-xs font-normal text-slate-500">亿/月</span>
                 </div>
                 <div className="text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
                   共 {result.totalMonthlyTokensM.toLocaleString()} M Tokens
@@ -866,7 +880,7 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
               <div className="neural-card rounded-2xl p-3.5">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">Prompt 缓存月省</div>
                 <div className="text-xl font-bold font-mono text-emerald-700 dark:text-emerald-300 mt-0.5">
-                  ¥{result.cacheSavingsVsNoCacheRmb.toLocaleString()}
+                  <OdometerNumber value={result.cacheSavingsVsNoCacheRmb} prefix="¥" />
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400">
                   官方口径（中转省 ¥{result.relayCacheSavingsRmb.toLocaleString()}）
@@ -875,7 +889,7 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
               <div className="neural-card rounded-2xl p-3.5">
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">峰值并发推算</div>
                 <div className="text-xl font-bold font-mono text-indigo-700 dark:text-violet-300 mt-0.5">
-                  ~{result.estPeakConcurrency} <span className="text-xs font-normal text-slate-500">路</span>
+                  <OdometerNumber value={result.estPeakConcurrency} prefix="~" /> <span className="text-xs font-normal text-slate-500">路</span>
                 </div>
                 <div className="text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
                   峰值 ~{result.peakTokensPerSec.toLocaleString()} tok/s
@@ -883,22 +897,22 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
               </div>
             </div>
 
-            {/* 3. Three-Way Financial Comparison Cards (+ Optional Internal Seller Margin) */}
+            {/* 3. Three-Way Financial Comparison Cards (Aurora Tilt) */}
             <div className={`grid grid-cols-1 ${config.showInternalMargin ? 'md:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3'} gap-3`}>
-              <div className="neural-card rounded-2xl p-4 space-y-1">
+              <AuroraTiltCard accent="blue" className="neural-card rounded-2xl p-4 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
                   <Cloud className="w-4 h-4 text-slate-500" />
                   云端官方直连 API
                 </div>
                 <div className="text-2xl font-bold font-mono text-slate-900 dark:text-white">
-                  ¥{result.officialMonthlyRmb.toLocaleString()} <span className="text-xs font-normal text-slate-500">/月</span>
+                  <OdometerNumber value={result.officialMonthlyRmb} prefix="¥" /> <span className="text-xs font-normal text-slate-500">/月</span>
                 </div>
                 <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                   年支出约 ¥{result.officialAnnualWan.toLocaleString()} 万
                 </div>
-              </div>
+              </AuroraTiltCard>
 
-              <div className="rounded-2xl border border-emerald-300 dark:border-emerald-600/50 bg-emerald-50/50 dark:bg-emerald-950/25 p-4 space-y-1">
+              <AuroraTiltCard accent="emerald" className="rounded-2xl border border-emerald-300 dark:border-emerald-600/50 bg-emerald-50/50 dark:bg-emerald-950/25 p-4 space-y-1">
                 <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                   <span className="flex items-center gap-1.5">
                     <Layers className="w-4 h-4" />
@@ -911,14 +925,14 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                   )}
                 </div>
                 <div className="text-2xl font-bold font-mono text-emerald-800 dark:text-emerald-200">
-                  ¥{result.relayMonthlyRmb.toLocaleString()} <span className="text-xs font-normal">/月</span>
+                  <OdometerNumber value={result.relayMonthlyRmb} prefix="¥" /> <span className="text-xs font-normal">/月</span>
                 </div>
                 <div className="text-[11px] font-mono text-emerald-700/80 dark:text-emerald-300/80">
                   年约 ¥{result.relayAnnualWan.toLocaleString()} 万 · 均价 ¥{result.blendedRelayPricePerM}/M
                 </div>
-              </div>
+              </AuroraTiltCard>
 
-              <div className="neural-card rounded-2xl p-4 space-y-1">
+              <AuroraTiltCard accent="indigo" className="neural-card rounded-2xl p-4 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
                   <Server className="w-4 h-4" />
                   本地私有化部署
@@ -926,7 +940,7 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                 {result.hasLocalPricing ? (
                   <>
                     <div className="text-2xl font-bold font-mono text-indigo-800 dark:text-indigo-200">
-                      ¥{result.localMonthlyAmortizedRmb.toLocaleString()} <span className="text-xs font-normal">/月摊销</span>
+                      <OdometerNumber value={result.localMonthlyAmortizedRmb} prefix="¥" /> <span className="text-xs font-normal">/月摊销</span>
                     </div>
                     <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
                       {result.paybackMonthsVsRelay !== null
@@ -953,27 +967,29 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                     左侧填入「一次性硬件投入」后，自动测算本地月均摊销、回本月份与盈亏临界点。
                   </div>
                 )}
-              </div>
+              </AuroraTiltCard>
 
               {config.showInternalMargin && (
-                <div
-                  id="card-relay-internal-margin"
-                  className="rounded-2xl border border-amber-300 dark:border-amber-500/50 bg-amber-50/70 dark:bg-amber-950/30 p-4 space-y-1"
-                >
-                  <div className="flex items-center justify-between text-xs font-semibold text-amber-800 dark:text-amber-300">
-                    <span className="flex items-center gap-1.5">
-                      <Building2 className="w-4 h-4" />
-                      我方中转毛利（内部）
-                    </span>
-                    <span className="font-mono font-bold">{result.sellerGrossMarginPct}%</span>
+                <PrivacyIrisMask label="内部毛利与上游底价已脱敏">
+                  <div
+                    id="card-relay-internal-margin"
+                    className="rounded-2xl border border-amber-300 dark:border-amber-500/50 bg-amber-50/70 dark:bg-amber-950/30 p-4 space-y-1 h-full"
+                  >
+                    <div className="flex items-center justify-between text-xs font-semibold text-amber-800 dark:text-amber-300">
+                      <span className="flex items-center gap-1.5">
+                        <Building2 className="w-4 h-4" />
+                        我方中转毛利（内部）
+                      </span>
+                      <span className="font-mono font-bold">{result.sellerGrossMarginPct}%</span>
+                    </div>
+                    <div className="text-2xl font-bold font-mono text-amber-700 dark:text-amber-200">
+                      ¥{result.sellerMonthlyGrossProfitRmb.toLocaleString()} <span className="text-xs font-normal">/月</span>
+                    </div>
+                    <div className="text-[11px] font-mono text-amber-800/80 dark:text-amber-300/80">
+                      年化 ARR ¥{result.sellerAnnualArrWan}万 · 上游 ¥{result.upstreamMonthlyRmb.toLocaleString()}/月
+                    </div>
                   </div>
-                  <div className="text-2xl font-bold font-mono text-amber-700 dark:text-amber-200">
-                    ¥{result.sellerMonthlyGrossProfitRmb.toLocaleString()} <span className="text-xs font-normal">/月</span>
-                  </div>
-                  <div className="text-[11px] font-mono text-amber-800/80 dark:text-amber-300/80">
-                    年化 ARR ¥{result.sellerAnnualArrWan}万 · 上游 ¥{result.upstreamMonthlyRmb.toLocaleString()}/月
-                  </div>
-                </div>
+                </PrivacyIrisMask>
               )}
             </div>
 
@@ -1027,6 +1043,30 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                 </div>
               )}
 
+              <div className="relative">
+                {hoveredSnap && (
+                  <ChartCrosshairTooltip
+                    xRatio={toX(hoveredSnap.month) / chartW}
+                    title={`第 ${hoveredSnap.month} 个月累计支出`}
+                    rows={[
+                      { color: '#94a3b8', label: '官方直连', value: `¥${hoveredSnap.official}万` },
+                      { color: '#10b981', label: '我方中转', value: `¥${hoveredSnap.relay}万` },
+                      ...(hoveredSnap.local !== null
+                        ? [{ color: '#6366f1', label: '本地私有化', value: `¥${hoveredSnap.local}万` }]
+                        : []),
+                    ]}
+                    footer={
+                      hoveredSnap.local !== null
+                        ? hoveredSnap.local <= hoveredSnap.relay
+                          ? `本地较中转省 ¥${(hoveredSnap.relay - hoveredSnap.local).toFixed(2)}万`
+                          : `本地较中转多 ¥${(hoveredSnap.local - hoveredSnap.relay).toFixed(2)}万`
+                        : `中转较官方省 ¥${(hoveredSnap.official - hoveredSnap.relay).toFixed(2)}万`
+                    }
+                    footerTone={
+                      hoveredSnap.local !== null && hoveredSnap.local > hoveredSnap.relay ? 'warn' : 'positive'
+                    }
+                  />
+                )}
               <svg viewBox={`0 0 ${chartW} ${chartH}`} width="100%" className="max-h-[255px] select-none">
                 {[0, 0.25, 0.5, 0.75, 1].map((t, i) => {
                   const y = padT + plotH * (1 - t);
@@ -1115,24 +1155,21 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                   );
                 })()}
 
-                {/* Hover Crosshair & Dots */}
+                {/* Magnetic Crosshair & Glowing Dots */}
                 {hoveredSnap && (
-                  <g className="pointer-events-none">
-                    <line
-                      x1={toX(hoveredSnap.month)}
-                      y1={padT}
-                      x2={toX(hoveredSnap.month)}
-                      y2={padT + plotH}
-                      stroke="#64748b"
-                      strokeWidth="1"
-                      strokeDasharray="2 2"
-                    />
-                    <circle cx={toX(hoveredSnap.month)} cy={toY(hoveredSnap.official)} r="3.5" fill="#94a3b8" stroke="#fff" strokeWidth="1" />
-                    <circle cx={toX(hoveredSnap.month)} cy={toY(hoveredSnap.relay)} r="4" fill="#10b981" stroke="#fff" strokeWidth="1.2" />
-                    {hoveredSnap.local !== null && (
-                      <circle cx={toX(hoveredSnap.month)} cy={toY(hoveredSnap.local)} r="4" fill="#6366f1" stroke="#fff" strokeWidth="1.2" />
-                    )}
-                  </g>
+                  <ChartCrosshairSvgLayer
+                    x={toX(hoveredSnap.month)}
+                    padL={padL}
+                    padR={padR}
+                    padT={padT}
+                    chartW={chartW}
+                    plotH={plotH}
+                    dots={[
+                      { y: toY(hoveredSnap.relay), color: '#10b981' },
+                      ...(hoveredSnap.local !== null ? [{ y: toY(hoveredSnap.local), color: '#6366f1' }] : []),
+                      { y: toY(hoveredSnap.official), color: '#94a3b8' },
+                    ]}
+                  />
                 )}
 
                 {/* Invisible Hover Capture Overlay */}
@@ -1147,6 +1184,7 @@ export const TokenRelayEconomicsView: React.FC<TokenRelayEconomicsViewProps> = R
                   onMouseLeave={() => setHoveredMonth(null)}
                 />
               </svg>
+              </div>
 
               {/* Dynamic Curve Interpretation Panel */}
               <div

@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
+  Check,
   CheckCircle2,
   FileCode2,
   FileJson,
@@ -10,9 +11,9 @@ import {
   Presentation,
   Printer,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
+import { AnimatedDropZone } from './ui/AnimatedDropZone';
 import type {
   CalculatedSolution,
   ExportFormat,
@@ -60,23 +61,26 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   onPptTemplateOptionsChange,
 }) => {
   const [busy, setBusy] = useState<string | null>(null);
+  const [doneId, setDoneId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [tplBusy, setTplBusy] = useState(false);
   const [tplError, setTplError] = useState<string | null>(null);
-  const tplInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!open) return null;
 
+  const markDone = (id: string) => {
+    setDoneId(id);
+    window.setTimeout(() => setDoneId((cur) => (cur === id ? null : cur)), 1800);
+  };
+
   const record = (format: ExportFormat, fileName: string) => {
+    markDone(format);
     if (onRecordExport) {
       void onRecordExport(format, fileName);
     }
   };
 
-  const handleUploadPptTemplate = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const handlePptTemplateFile = async (file: File) => {
     setTplBusy(true);
     setTplError(null);
     try {
@@ -263,41 +267,34 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <input
-                  ref={tplInputRef}
-                  type="file"
-                  accept=".pptx,.potx"
-                  className="hidden"
-                  onChange={handleUploadPptTemplate}
-                />
+              {pptTemplate && (
                 <button
                   type="button"
-                  id="btn-upload-ppt-template"
-                  disabled={tplBusy || busy !== null}
-                  onClick={() => tplInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+                  id="btn-clear-ppt-template"
+                  onClick={() => {
+                    onPptTemplateChange?.(null);
+                    setMsg('已清除自定义 PPT 模板，恢复使用默认商务风格。');
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-rose-400 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
+                  title="恢复默认样式"
                 >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{tplBusy ? '解析中…' : pptTemplate ? '更换 PPT 模板' : '上传 PPT 模板'}</span>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>清除模板</span>
                 </button>
-                {pptTemplate && (
-                  <button
-                    type="button"
-                    id="btn-clear-ppt-template"
-                    onClick={() => {
-                      onPptTemplateChange?.(null);
-                      setMsg('已清除自定义 PPT 模板，恢复使用默认商务风格。');
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-rose-400 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer"
-                    title="恢复默认样式"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>清除</span>
-                  </button>
-                )}
-              </div>
+              )}
             </div>
+
+            <AnimatedDropZone
+              id="btn-upload-ppt-template"
+              accept=".pptx,.potx"
+              tone="orange"
+              busy={tplBusy}
+              disabled={busy !== null}
+              onFileSelected={handlePptTemplateFile}
+              title={pptTemplate ? `点击或拖入新的 .pptx 替换「${pptTemplate.fileName}」` : '拖拽 .pptx / .potx 模板到此处，或点击上传'}
+              subtitle="自动提取主题配色、字体、封面/正文底图与企业 Logo（纯本地解析，不上传云端）"
+              badgeText={pptTemplate ? '更换模板' : '支持拖拽'}
+            />
 
             {tplError && (
               <div className="rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-300 px-3 py-1.5 text-[11px]">
@@ -424,11 +421,20 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className={`w-8 h-8 rounded-lg ${it.color} text-white flex items-center justify-center shrink-0`}>
-                        <Icon className="w-4 h-4" />
+                      <div className={`w-8 h-8 rounded-lg ${doneId === it.id ? 'bg-emerald-600' : it.color} text-white flex items-center justify-center shrink-0 transition-colors`}>
+                        {busy === it.id ? (
+                          <svg viewBox="0 0 20 20" className="w-4 h-4 animate-spin">
+                            <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="2.2" />
+                            <circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeDasharray="34" strokeDashoffset="12" strokeLinecap="round" />
+                          </svg>
+                        ) : doneId === it.id ? (
+                          <Check className="w-4 h-4" />
+                        ) : (
+                          <Icon className="w-4 h-4" />
+                        )}
                       </div>
                       <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                        {busy === it.id ? '生成中…' : it.title}
+                        {busy === it.id ? '生成中…' : doneId === it.id ? '已生成并开始下载 ✓' : it.title}
                       </span>
                     </div>
                     {it.badge && (

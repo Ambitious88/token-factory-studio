@@ -4,9 +4,11 @@ import type { CalculatedSolution, KeyPointStatus, ServerKeyPoint, ThemeMode } fr
 import { buildServerKeyPoints } from '../../engine/serverAnatomy';
 import { DiagramViewport } from '../diagrams/DiagramViewport';
 import { ServerExplodedSvg } from '../diagrams/ServerExplodedSvg';
+import type { AiSettingsState } from '../../types';
 
 interface ServerExplodedViewProps {
   solution: CalculatedSolution;
+  aiSettings?: AiSettingsState;
   theme: ThemeMode;
   onToggleTheme: () => void;
   animateFlow: boolean;
@@ -33,6 +35,7 @@ const STATUS_BADGE: Record<KeyPointStatus, { label: string; cls: string; icon: R
 
 export const ServerExplodedView: React.FC<ServerExplodedViewProps> = ({
   solution,
+  aiSettings,
   theme,
   onToggleTheme,
   animateFlow,
@@ -59,7 +62,8 @@ export const ServerExplodedView: React.FC<ServerExplodedViewProps> = ({
           onToggleTheme={onToggleTheme}
           animateFlow={animateFlow}
           onToggleAnimateFlow={onToggleAnimateFlow}
-
+          solution={solution}
+          aiSettings={aiSettings}
           toolbarExtras={
             <div className="flex items-center gap-2">
               <Layers className="w-3.5 h-3.5 text-amber-500" />
